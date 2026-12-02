@@ -67,7 +67,8 @@ export const PARTS: Part[] = [
   // ---- colours (9 per character) ----
   ...BASES.flatMap((b) => COLOR_TIERS.map((t) => colorPart(b, t.id, `${t.name} ${CHARACTER_BY_BASE[b].name}`, t.colors[b][0], t.colors[b][1], t.unlock))),
   // ---- skins: whole costumes; every buddy can wear every one, in any colour ----
-  part('skin', 'ninja', 'Ninja', '🥷', { type: 'default' }),
+  // The first one is won on the skin wheel (engine/spins.ts); Astro and Viking are never on it.
+  part('skin', 'ninja', 'Ninja', '🥷', { type: 'sessions', count: 3 }),
   part('skin', 'pirate', 'Pirate', '🏴‍☠️', { type: 'group', group: 2 }),
   part('skin', 'dino', 'Dino', '🦖', { type: 'xp', xp: 200 }),
   part('skin', 'knight', 'Knight', '⚔️', { type: 'words', count: 40 }),

@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Character } from '../components/Character'
+import { SkinWheel } from '../components/SkinWheel'
 import { Screen, TopBar } from '../components/ui'
 import { CHARACTERS } from '../content/characters'
 import type { CharacterBase } from '../content/characters'
 import { PAINTS, PART_BY_ID, SKIN_HIDES_HAT, SLOTS, SLOT_LABEL, levelName, levelProgress, partsForSlot, unlockDescription } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { useProgress } from '../store/progressStore'
+import { islandsToNextSpin, nextSpin, wheelSkins } from '../engine/spins'
 import { sfx } from '../speech/sfx'
 import { say } from '../speech/phonics'
 
@@ -19,7 +21,17 @@ export function Wardrobe() {
   const equip = useProgress((s) => s.equip)
   const setPaint = useProgress((s) => s.setPaint)
   const setCharacter = useProgress((s) => s.setCharacter)
-  const [tab, setTab] = useState<Tab>('color')
+  const spinSkinWheel = useProgress((s) => s.spinSkinWheel)
+  const spinWaiting = nextSpin(progress) !== null
+  // A waiting spin opens the Skin tab and the wheel straight away.
+  const [tab, setTab] = useState<Tab>(spinWaiting ? 'skin' : 'color')
+  const [wheel, setWheel] = useState<{ prizes: ReturnType<typeof wheelSkins> } | null>(null)
+  useEffect(() => {
+    if (tab === 'skin' && spinWaiting && !wheel) setWheel({ prizes: wheelSkins(progress) })
+    // Only when the tab is opened, not again after the wheel closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
+  const islandsLeft = islandsToNextSpin(progress)
   const lp = levelProgress(progress.xp)
   const slot: Slot | null = tab === 'paint' ? null : tab
   const parts = slot ? partsForSlot(slot, progress.character) : []
@@ -125,6 +137,16 @@ export function Wardrobe() {
         </div>
       )}
 
+      {slot === 'skin' && spinWaiting && (
+        <button onClick={() => setWheel({ prizes: wheelSkins(progress) })} className="btn btn-primary animate-pop self-center text-lg">
+          🎡 Spin the wheel!
+        </button>
+      )}
+      {slot === 'skin' && !spinWaiting && islandsLeft !== null && wheelSkins(progress).length > 0 && (
+        <div className="text-center text-xs font-bold text-ink/50">
+          🎡 Next wheel spin: finish {islandsLeft} more {islandsLeft === 1 ? 'island' : 'islands'}
+        </div>
+      )}
       {slot === 'hat' && hatHiddenBy && <div className="text-center text-xs font-bold text-ink/50">The {hatHiddenBy} skin has its own headgear. Pick another skin to show a hat.</div>}
       {slot && (
       <div className="grid grid-cols-3 gap-3">
@@ -167,6 +189,19 @@ export function Wardrobe() {
           )
         })}
       </div>
+      )}
+      {wheel && (
+        <SkinWheel
+          base={progress.character}
+          look={progress.look}
+          level={lp.level}
+          prizes={wheel.prizes}
+          spin={spinSkinWheel}
+          onClose={(wear) => {
+            setWheel(null)
+            if (wear) equip('skin', wear)
+          }}
+        />
       )}
     </Screen>
   )

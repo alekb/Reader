@@ -14,6 +14,7 @@ import { useUpdate } from '../store/updateStore'
 import { say } from '../speech/phonics'
 import { sfx } from '../speech/sfx'
 import { stopSpeaking, warmUp } from '../speech/tts'
+import { nextSpin } from '../engine/spins'
 
 export function Home() {
   const nav = useNavigate()
@@ -32,6 +33,7 @@ export function Home() {
   const todayMin = useMemo(() => minutesToday(sessions, now), [sessions, now])
   const goalDone = todayMin >= progress.dailyGoalMin
   const eggReady = progress.lastEggDay !== dayKey(now)
+  const spinReady = nextSpin(progress) !== null
   const shield = shieldState(progress.streak, now)
   const known = { words: summary.knownWords, sounds: soundsKnown(progress), heart: summary.trickyMastered }
 
@@ -138,7 +140,8 @@ export function Home() {
       </div>
 
       <div className="grid grid-cols-4 gap-2">
-        <button onClick={() => nav('/wardrobe')} className="tile flex-col py-3">
+        <button onClick={() => nav('/wardrobe')} className="tile relative flex-col py-3">
+          {spinReady && <span className="animate-pop absolute -right-1 -top-2 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow ring-2 ring-white">🎡 Spin!</span>}
           <span className="text-3xl">👕</span>
           <span className="text-xs font-extrabold">Looks</span>
         </button>

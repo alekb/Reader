@@ -7,6 +7,7 @@ import { pickSticker } from '../content/stickers'
 import type { ActivityResult, ChildRecord, Progress, SessionLog } from '../engine/types'
 import { applyResult, createProgress, introduce, migrateProgress, xpFor } from '../engine/progress'
 import { advanceGroups, newlyUnlockedIds } from '../engine/curriculum'
+import { nextSpin, wheelSkins } from '../engine/spins'
 import { bumpStreak, dayKey } from '../engine/scheduler'
 import { setSfxEnabled } from '../speech/sfx'
 import { setVoiceGender, setVoiceRate } from '../speech/tts'
@@ -75,6 +76,8 @@ interface ProgressState {
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
   hatchEgg: () => string | null
+  /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
+  spinSkinWheel: () => string | null
   setChildName: (name: string) => void
   setSettings: (s: Partial<Progress['settings']>) => void
   setDailyGoal: (min: number) => void
@@ -270,6 +273,18 @@ export const useProgress = create<ProgressState>()(
         const sticker = pickSticker(p.stickers)
         set({ progress: { ...p, stickers: [...p.stickers, sticker.id], lastEggDay: today, xp: p.xp + 5, updatedAt: Date.now() }, dirty: get().dirty + 1 })
         return sticker.id
+      },
+
+      spinSkinWheel: () => {
+        const p = get().progress
+        if (!p) return null
+        const spin = nextSpin(p)
+        const prizes = wheelSkins(p)
+        if (!spin || !prizes.length) return null
+        const prize = prizes[Math.floor(Math.random() * prizes.length)].id
+        // Saved before the wheel even starts turning, so leaving mid-spin still keeps the prize.
+        set({ progress: { ...p, unlockedParts: [...p.unlockedParts, prize], spinsUsed: [...p.spinsUsed, spin], updatedAt: Date.now() }, dirty: get().dirty + 1 })
+        return prize
       },
 
       setChildName: (name) => {

@@ -6,6 +6,8 @@ import { skinArt } from './skins'
 import { CHARACTERS } from '../content/characters'
 import { PARTS, PART_BY_ID, SKIN_HIDES_HAT, defaultLook, defaultPartIds, kindOf, partsForSlot } from '../content/parts'
 import { createProgress, migrateProgress } from '../engine/progress'
+import { EARN_ONLY_SKINS, earnedSpinIds, islandsToNextSpin, nextSpin, wheelSkins } from '../engine/spins'
+import { mergeProgress } from '../firebase/sync'
 
 const SKINS = PARTS.filter((p) => p.slot === 'skin')
 const ids = { head: 'h', torso: 't' }
@@ -43,14 +45,54 @@ describe('skins', () => {
     const hidden = renderToStaticMarkup(createElement(Character, { base: 'dragon', look: { ...look, skin: 'skin-viking' } }))
     expect(hidden).toBe(renderToStaticMarkup(createElement(Character, { base: 'dragon', look: { ...look, hat: null, skin: 'skin-viking' } })))
   })
-  it('Ninja is free, for new children and for children saved before skins existed', () => {
-    expect(defaultPartIds()).toContain('skin-ninja')
-    expect(SKINS.filter((s) => s.unlock.type === 'default').map((s) => s.id)).toEqual(['skin-ninja'])
+  it('no skin is free: the first one is won on the wheel', () => {
+    expect(defaultPartIds().filter((id) => id.startsWith('skin-'))).toEqual([])
+    expect(SKINS.every((s) => s.unlock.type !== 'default')).toBe(true)
+    const p = createProgress('Kid', 'robot', Date.now())
+    expect(p.spinsUsed).toEqual([])
+    expect(nextSpin(p)).toBe('first')
+  })
+  it('children saved before skins existed get an empty spin list and no skin on', () => {
     const p = createProgress('Kid', 'robot', Date.now())
     const { skin: _skin, ...oldLook } = p.look
-    const old = { ...p, look: oldLook, unlockedParts: p.unlockedParts.filter((id) => !id.startsWith('skin-')) }
+    const { spinsUsed: _spins, ...old } = { ...p, look: oldLook }
     const migrated = migrateProgress(JSON.parse(JSON.stringify(old)))!
-    expect(migrated.unlockedParts).toContain('skin-ninja')
+    expect(migrated.spinsUsed).toEqual([])
     expect(migrated.look.skin ?? null).toBeNull()
+    expect(nextSpin(migrated)).toBe('first')
+  })
+})
+
+describe('skin wheel', () => {
+  const kid = () => createProgress('Kid', 'robot', Date.now())
+  it('earns one spin to start and one per three islands', () => {
+    expect(earnedSpinIds({ completedGroups: [] })).toEqual(['first'])
+    expect(earnedSpinIds({ completedGroups: [1, 2] })).toEqual(['first'])
+    expect(earnedSpinIds({ completedGroups: [1, 2, 3] })).toEqual(['first', 'islands-3'])
+    expect(earnedSpinIds({ completedGroups: Array.from({ length: 16 }, (_, i) => i + 1) })).toEqual(['first', 'islands-3', 'islands-6', 'islands-9', 'islands-12', 'islands-15'])
+    expect(islandsToNextSpin({ completedGroups: [1] })).toBe(2)
+    expect(islandsToNextSpin({ completedGroups: Array.from({ length: 15 }, (_, i) => i + 1) })).toBeNull()
+  })
+  it('never offers earn-only skins or skins the child has', () => {
+    const p = { ...kid(), unlockedParts: [...kid().unlockedParts, 'skin-ninja'] }
+    const ids = wheelSkins(p).map((s) => s.id)
+    expect(ids).not.toContain('skin-ninja')
+    for (const id of EARN_ONLY_SKINS) expect(ids).not.toContain(id)
+    expect(ids.length).toBe(SKINS.length - EARN_ONLY_SKINS.size - 1)
+  })
+  it('a used spin is gone, and no spin waits when nothing is left to win', () => {
+    const p = { ...kid(), spinsUsed: ['first'] }
+    expect(nextSpin(p)).toBeNull()
+    expect(nextSpin({ ...p, completedGroups: [1, 2, 3] })).toBe('islands-3')
+    const allWon = { ...p, completedGroups: [1, 2, 3], unlockedParts: [...p.unlockedParts, ...SKINS.map((s) => s.id).filter((id) => !EARN_ONLY_SKINS.has(id))] }
+    expect(nextSpin(allWon)).toBeNull()
+  })
+  it('sync keeps a spin used on either device used', () => {
+    const a = { ...kid(), spinsUsed: ['first'], unlockedParts: [...kid().unlockedParts, 'skin-dino'] }
+    const b = { ...a, spinsUsed: [], unlockedParts: kid().unlockedParts, updatedAt: a.updatedAt + 1000 }
+    const m = mergeProgress(a, b)!
+    expect(m.spinsUsed).toEqual(['first'])
+    expect(m.unlockedParts).toContain('skin-dino')
+    expect(nextSpin(m)).toBeNull()
   })
 })
