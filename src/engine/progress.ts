@@ -15,8 +15,13 @@ export function newChildId(): string {
 /** Fill in fields added after the progress was saved. */
 function backfill(p: Progress): Progress {
   const s = p.settings as Partial<Progress['settings']> | undefined
-  if (s && s.voice && typeof s.changedAt === 'number' && typeof p.id === 'string' && p.id) return p
-  return { ...p, id: typeof p.id === 'string' && p.id ? p.id : LEGACY_CHILD_ID, settings: { ...DEFAULT_SETTINGS, ...s } }
+  if (s && s.voice && typeof s.changedAt === 'number' && typeof p.id === 'string' && p.id && Array.isArray(p.spinsUsed)) return p
+  return {
+    ...p,
+    id: typeof p.id === 'string' && p.id ? p.id : LEGACY_CHILD_ID,
+    settings: { ...DEFAULT_SETTINGS, ...s },
+    spinsUsed: Array.isArray(p.spinsUsed) ? p.spinsUsed : [],
+  }
 }
 
 export function createProgress(childName: string, character: CharacterBase, now: number, id: string = newChildId()): Progress {
@@ -27,6 +32,7 @@ export function createProgress(childName: string, character: CharacterBase, now:
     character,
     look: defaultLook(character),
     unlockedParts: defaultPartIds(),
+    spinsUsed: [],
     stickers: [],
     lastEggDay: '',
     xp: 0,

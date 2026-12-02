@@ -35,6 +35,8 @@ export interface Progress {
   look: Look
   /** Part ids the child has unlocked. */
   unlockedParts: string[]
+  /** Skin-wheel spins already used, by id (see engine/spins.ts). */
+  spinsUsed: string[]
   /** Sticker ids collected from the daily surprise egg. */
   stickers: string[]
   /** Day key of the last hatched egg (one per day). */

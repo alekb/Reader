@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import type { CharacterBase } from '../content/characters'
-import { PAINT_BY_ID, colorOf, defaultLook, kindOf } from '../content/parts'
+import { PAINT_BY_ID, SKIN_HIDES_HAT, colorOf, defaultLook, kindOf } from '../content/parts'
 import type { Look, Paint } from '../content/parts'
+import { SkinDefs, skinArt } from './skins'
+import type { SkinArt } from './skins'
 
 export type Mood = 'idle' | 'happy' | 'thinking' | 'sad' | 'talking'
 
@@ -18,7 +20,7 @@ interface Props {
 
 const INK = '#1e1b4b'
 
-/** The five mascots, drawn in SVG. Parts are layered: back aura → back outfit → body (+level features) → face → outfit → hat → front aura. */
+/** The five mascots, drawn in SVG. Parts are layered: back aura → back outfit → body (+level features, with the skin worked into it) → face → outfit → skin extras → hat → front aura. */
 export function Character({ base: savedBase, look, level = 1, mood = 'idle', size = 160, className = '' }: Props) {
   // A buddy added by a newer version of the app (synced from another device) is drawn as Bolt.
   const base: CharacterBase = Object.hasOwn(GEO, savedBase) ? savedBase : 'robot'
@@ -46,11 +48,15 @@ export function Character({ base: savedBase, look, level = 1, mood = 'idle', siz
   const outfit = kindOf(lk.outfit)
   const aura = kindOf(lk.aura)
   const geo = GEO[base]
-  const gradientId = `rq-rainbow-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const gradientId = `rq-rainbow-${uid}`
+  const skinIds = { head: `rq-head-${uid}`, torso: `rq-torso-${uid}` }
+  const sk = (lk.skin && skinArt(kindOf(lk.skin)!, base, colors.body, colors.accent, skinIds)) || undefined
+  const hatHidden = Boolean(lk.skin && SKIN_HIDES_HAT.has(lk.skin))
   const withGradient = (p: Paint | undefined): Paint | undefined => (p && p.fill.startsWith('url(') ? { ...p, fill: `url(#${gradientId})` } : p)
   const hatPaint = withGradient((lk.hatPaint && PAINT_BY_ID[lk.hatPaint]) || undefined)
   const outfitPaint = withGradient((lk.outfitPaint && PAINT_BY_ID[lk.outfitPaint]) || undefined)
-  const ctx: Ctx = { base, body: colors.body, accent: colors.accent, level, mood, blink, geo, hatPaint, outfitPaint }
+  const ctx: Ctx = { base, body: colors.body, accent: colors.accent, level, mood, blink, geo, hatPaint, outfitPaint, sk }
   const needsRainbow = Boolean((hatPaint ?? outfitPaint) && [hatPaint, outfitPaint].some((p) => p?.id === 'paint-rainbow'))
 
   return (
@@ -66,9 +72,11 @@ export function Character({ base: savedBase, look, level = 1, mood = 'idle', siz
           </linearGradient>
         </defs>
       )}
+      {sk && <SkinDefs base={base} ids={skinIds} />}
       {aura && <AuraBack kind={aura} />}
       {level >= 5 && <circle cx={100} cy={112} r={84} fill="rgba(253,224,71,0.28)" className="aura-float" />}
       {outfit && <OutfitBack kind={outfit} ctx={ctx} />}
+      {sk?.back}
       {base === 'robot' && <Robot ctx={ctx} />}
       {base === 'dragon' && <Dragon ctx={ctx} />}
       {base === 'monster' && <Monster ctx={ctx} />}
@@ -76,7 +84,9 @@ export function Character({ base: savedBase, look, level = 1, mood = 'idle', siz
       {base === 'croc' && <Croc ctx={ctx} />}
       {face && <Face kind={face} ctx={ctx} />}
       {outfit && <OutfitFront kind={outfit} ctx={ctx} />}
-      {hat && <Hat kind={hat} ctx={ctx} />}
+      {sk?.over}
+      {sk?.front}
+      {hat && !hatHidden && <Hat kind={hat} ctx={ctx} />}
       {aura && <AuraFront kind={aura} />}
     </svg>
   )
@@ -108,6 +118,8 @@ interface Ctx {
   /** Paint overrides for the hat and the outfit (undefined = the part's own colours). */
   hatPaint?: Paint
   outfitPaint?: Paint
+  /** The skin's layers and switches, when one is worn. */
+  sk?: SkinArt
 }
 
 /** Fill/stroke helpers: the paint's colour if painted, otherwise the part's own. */
@@ -145,18 +157,20 @@ function Eyes({ cx1, cx2, cy, r, blink, mood }: { cx1: number; cx2: number; cy: 
   )
 }
 
-function Mouth({ cx, cy, mood, width = 30 }: { cx: number; cy: number; mood: Mood; width?: number }) {
+function Mouth({ cx, cy, mood, width = 30, ink = INK }: { cx: number; cy: number; mood: Mood; width?: number; ink?: string }) {
   const w = width / 2
   if (mood === 'happy') return <path d={`M${cx - w} ${cy} q ${w} ${w * 1.2} ${2 * w} 0 z`} fill="#be185d" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-  if (mood === 'sad') return <path d={`M${cx - w} ${cy + 8} q ${w} -${w * 0.8} ${2 * w} 0`} fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+  if (mood === 'sad') return <path d={`M${cx - w} ${cy + 8} q ${w} -${w * 0.8} ${2 * w} 0`} fill="none" stroke={ink} strokeWidth={4} strokeLinecap="round" />
   if (mood === 'talking') return <ellipse cx={cx} cy={cy + 3} rx={w * 0.55} ry={w * 0.45} fill="#be185d" stroke={INK} strokeWidth={3} />
-  if (mood === 'thinking') return <path d={`M${cx - w * 0.6} ${cy + 4} q ${w * 0.6} -6 ${w * 1.2} 2`} fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />
-  return <path d={`M${cx - w} ${cy} q ${w} ${w * 0.7} ${2 * w} 0`} fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+  if (mood === 'thinking') return <path d={`M${cx - w * 0.6} ${cy + 4} q ${w * 0.6} -6 ${w * 1.2} 2`} fill="none" stroke={ink} strokeWidth={4} strokeLinecap="round" />
+  return <path d={`M${cx - w} ${cy} q ${w} ${w * 0.7} ${2 * w} 0`} fill="none" stroke={ink} strokeWidth={4} strokeLinecap="round" />
 }
 
 // ---------------------------------------------------------------- bodies with level features
 function Robot({ ctx }: { ctx: Ctx }) {
-  const { body, accent, mood, blink, level } = ctx
+  const { body, accent, mood, blink, level, sk } = ctx
+  const limb = sk?.limb ?? body
+  const foot = sk?.foot ?? '#475569'
   return (
     <g>
       {/* jet boots (level 4+) */}
@@ -166,16 +180,16 @@ function Robot({ ctx }: { ctx: Ctx }) {
           <path d="M72 192 q 7 12 14 0 z M114 192 q 7 12 14 0 z" fill="#fde047" />
         </g>
       )}
-      {/* antennas: 1 at level 1, 2 at level 2, 3 at level 3+ */}
-      <line x1={100} y1={38} x2={100} y2={18} stroke="#475569" strokeWidth={5} strokeLinecap="round" />
-      <circle cx={100} cy={14} r={8} fill="#fde68a" stroke="#475569" strokeWidth={3} />
-      {level >= 2 && (
+      {/* antennas: 1 at level 1, 2 at level 2, 3 at level 3+ (a skin brings its own headgear) */}
+      {!sk && <line x1={100} y1={38} x2={100} y2={18} stroke="#475569" strokeWidth={5} strokeLinecap="round" />}
+      {!sk && <circle cx={100} cy={14} r={8} fill="#fde68a" stroke="#475569" strokeWidth={3} />}
+      {!sk && level >= 2 && (
         <g>
           <line x1={78} y1={40} x2={70} y2={20} stroke="#475569" strokeWidth={4} strokeLinecap="round" />
           <circle cx={69} cy={16} r={6} fill="#fb7185" stroke="#475569" strokeWidth={2} />
         </g>
       )}
-      {level >= 3 && (
+      {!sk && level >= 3 && (
         <g>
           <line x1={122} y1={40} x2={130} y2={20} stroke="#475569" strokeWidth={4} strokeLinecap="round" />
           <circle cx={131} cy={16} r={6} fill="#22c55e" stroke="#475569" strokeWidth={2} />
@@ -188,9 +202,10 @@ function Robot({ ctx }: { ctx: Ctx }) {
       <circle cx={100} cy={149} r={5} fill="#fbbf24" />
       <circle cx={112} cy={149} r={5} fill="#fb7185" />
       {level >= 5 && <path d="M80 158 h40" stroke="#38bdf8" strokeWidth={3} strokeLinecap="round" />}
+      {sk?.torso}
       {/* arms */}
-      <rect x={30} y={128} width={24} height={14} rx={7} fill={body} stroke={INK} strokeWidth={3} />
-      <rect x={146} y={128} width={24} height={14} rx={7} fill={body} stroke={INK} strokeWidth={3} />
+      <rect x={30} y={128} width={24} height={14} rx={7} fill={limb} stroke={INK} strokeWidth={3} />
+      <rect x={146} y={128} width={24} height={14} rx={7} fill={limb} stroke={INK} strokeWidth={3} />
       {level >= 3 && (
         <g>
           <rect x={30} y={122} width={24} height={8} rx={4} fill="#fde047" stroke={INK} strokeWidth={2} />
@@ -198,21 +213,24 @@ function Robot({ ctx }: { ctx: Ctx }) {
         </g>
       )}
       {/* legs */}
-      <rect x={68} y={178} width={22} height={14} rx={6} fill="#475569" />
-      <rect x={110} y={178} width={22} height={14} rx={6} fill="#475569" />
+      <rect x={68} y={178} width={22} height={14} rx={6} fill={foot} stroke={sk ? INK : 'none'} strokeWidth={3} />
+      {sk?.pegLeg ? <rect x={116} y={178} width={10} height={16} rx={3} fill="#b45309" stroke={INK} strokeWidth={3} /> : <rect x={110} y={178} width={22} height={14} rx={6} fill={foot} stroke={sk ? INK : 'none'} strokeWidth={3} />}
       {/* head */}
       <rect x={45} y={38} width={110} height={82} rx={24} fill={body} stroke={INK} strokeWidth={4} />
       <rect x={58} y={52} width={84} height={54} rx={16} fill={accent} />
       <rect x={38} y={66} width={12} height={22} rx={5} fill="#475569" />
       <rect x={150} y={66} width={12} height={22} rx={5} fill="#475569" />
+      {sk?.head}
+      {sk?.mask}
       <Eyes cx1={80} cx2={120} cy={74} r={12} blink={blink} mood={mood} />
-      <Mouth cx={100} cy={94} mood={mood} />
+      <Mouth cx={100} cy={94} mood={mood} ink={sk?.mouthInk} />
     </g>
   )
 }
 
 function Dragon({ ctx }: { ctx: Ctx }) {
-  const { body, accent, mood, blink, level } = ctx
+  const { body, accent, mood, blink, level, sk } = ctx
+  const foot = sk?.foot ?? body
   const bigWings = level >= 3
   return (
     <g>
@@ -235,13 +253,14 @@ function Dragon({ ctx }: { ctx: Ctx }) {
       <ellipse cx={100} cy={140} rx={46} ry={44} fill={body} stroke={INK} strokeWidth={4} />
       <ellipse cx={100} cy={148} rx={28} ry={30} fill={accent} />
       <path d="M88 150 h24 M90 160 h20 M92 170 h16" stroke={INK} strokeWidth={2} opacity={0.25} strokeLinecap="round" />
+      {sk?.torso}
       {/* feet */}
-      <ellipse cx={78} cy={184} rx={16} ry={9} fill={body} stroke={INK} strokeWidth={3} />
-      <ellipse cx={122} cy={184} rx={16} ry={9} fill={body} stroke={INK} strokeWidth={3} />
+      <ellipse cx={78} cy={184} rx={16} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
+      <ellipse cx={122} cy={184} rx={16} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
       {/* head */}
       <ellipse cx={100} cy={80} rx={50} ry={44} fill={body} stroke={INK} strokeWidth={4} />
       {/* horns grow with level */}
-      {level >= 2 ? (
+      {sk?.hideTop ? null : level >= 2 ? (
         <g>
           <path d="M52 44 l -8 -30 l 20 16 z" fill="#fde68a" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
           <path d="M148 44 l 8 -30 l -20 16 z" fill="#fde68a" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
@@ -252,11 +271,13 @@ function Dragon({ ctx }: { ctx: Ctx }) {
           <path d="M138 50 l 10 -26 l -24 14 z" fill="#fde68a" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
         </g>
       )}
-      <path d="M86 40 l 6 -12 l 6 12 M100 36 l 6 -12 l 6 12" fill={accent} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+      {!sk?.hideTop && <path d="M86 40 l 6 -12 l 6 12 M100 36 l 6 -12 l 6 12" fill={accent} stroke={INK} strokeWidth={2} strokeLinejoin="round" />}
+      {sk?.head}
       {/* snout */}
       <ellipse cx={100} cy={100} rx={30} ry={16} fill={accent} />
       <circle cx={90} cy={98} r={3.5} fill={INK} />
       <circle cx={110} cy={98} r={3.5} fill={INK} />
+      {sk?.mask}
       <Eyes cx1={80} cx2={120} cy={74} r={12} blink={blink} mood={mood} />
       <Mouth cx={100} cy={108} mood={mood} width={26} />
       {/* fire breath at level 4+, or when happy */}
@@ -271,7 +292,8 @@ function Dragon({ ctx }: { ctx: Ctx }) {
 }
 
 function Monster({ ctx }: { ctx: Ctx }) {
-  const { body, accent, mood, blink, level } = ctx
+  const { body, accent, mood, blink, level, sk } = ctx
+  const limb = sk?.limb ?? body
   const fuzz = Array.from({ length: 18 }, (_, i) => {
     const a = (i / 18) * Math.PI * 2
     return { x: 100 + Math.cos(a) * 62, y: 110 + Math.sin(a) * 66 }
@@ -285,21 +307,24 @@ function Monster({ ctx }: { ctx: Ctx }) {
       ))}
       <ellipse cx={100} cy={110} rx={64} ry={68} fill={body} />
       <ellipse cx={100} cy={140} rx={34} ry={28} fill={accent} />
-      <ellipse cx={74} cy={182} rx={18} ry={10} fill={accent} stroke={INK} strokeWidth={3} />
-      <ellipse cx={126} cy={182} rx={18} ry={10} fill={accent} stroke={INK} strokeWidth={3} />
-      <path d="M42 120 q -18 10 -14 30" fill="none" stroke={body} strokeWidth={16} strokeLinecap="round" />
-      <path d="M158 120 q 18 10 14 30" fill="none" stroke={body} strokeWidth={16} strokeLinecap="round" />
+      {sk?.torso}
+      <ellipse cx={74} cy={182} rx={18} ry={10} fill={sk?.foot ?? accent} stroke={INK} strokeWidth={3} />
+      <ellipse cx={126} cy={182} rx={18} ry={10} fill={sk?.foot ?? accent} stroke={INK} strokeWidth={3} />
+      <path d="M42 120 q -18 10 -14 30" fill="none" stroke={limb} strokeWidth={16} strokeLinecap="round" />
+      <path d="M158 120 q 18 10 14 30" fill="none" stroke={limb} strokeWidth={16} strokeLinecap="round" />
       {/* horns */}
-      <path d="M66 52 l -8 -24 l 22 14 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <path d="M134 52 l 8 -24 l -22 14 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      {level >= 2 && <path d="M92 36 l 8 -24 l 8 24 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+      {!sk?.hideTop && <path d="M66 52 l -8 -24 l 22 14 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+      {!sk?.hideTop && <path d="M134 52 l 8 -24 l -22 14 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+      {!sk?.hideTop && level >= 2 && <path d="M92 36 l 8 -24 l 8 24 z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+      {sk?.head}
       {/* third eye at level 3+ */}
-      {level >= 3 && (
+      {level >= 3 && !sk?.hideTop && (
         <g>
           <circle cx={100} cy={62} r={11} fill="white" />
           <circle cx={100} cy={62} r={5} fill={INK} />
         </g>
       )}
+      {sk?.mask}
       <Eyes cx1={82} cx2={122} cy={88} r={16} blink={blink} mood={mood} />
       <Mouth cx={100} cy={118} mood={mood} width={40} />
       {mood !== 'happy' && mood !== 'talking' && (
@@ -319,7 +344,9 @@ function Monster({ ctx }: { ctx: Ctx }) {
 }
 
 function Monkey({ ctx }: { ctx: Ctx }) {
-  const { body, accent, mood, blink, level } = ctx
+  const { body, accent, mood, blink, level, sk } = ctx
+  const limb = sk?.limb ?? body
+  const foot = sk?.foot ?? accent
   return (
     <g>
       {/* tail: curls up behind; gets a bright tip at level 3+ */}
@@ -328,13 +355,13 @@ function Monkey({ ctx }: { ctx: Ctx }) {
       {level >= 3 && <circle cx={160} cy={108} r={8} fill={accent} stroke={INK} strokeWidth={3} />}
       {/* arms */}
       <path d="M64 126 q -16 14 -8 36" fill="none" stroke={INK} strokeWidth={18} strokeLinecap="round" />
-      <path d="M64 126 q -16 14 -8 36" fill="none" stroke={body} strokeWidth={12} strokeLinecap="round" />
+      <path d="M64 126 q -16 14 -8 36" fill="none" stroke={limb} strokeWidth={12} strokeLinecap="round" />
       <path d="M136 126 q 16 14 8 36" fill="none" stroke={INK} strokeWidth={18} strokeLinecap="round" />
-      <path d="M136 126 q 16 14 8 36" fill="none" stroke={body} strokeWidth={12} strokeLinecap="round" />
+      <path d="M136 126 q 16 14 8 36" fill="none" stroke={limb} strokeWidth={12} strokeLinecap="round" />
       <circle cx={56} cy={164} r={9} fill={accent} stroke={INK} strokeWidth={3} />
       <circle cx={144} cy={164} r={9} fill={accent} stroke={INK} strokeWidth={3} />
       {/* banana at level 2+ */}
-      {level >= 2 && (
+      {level >= 2 && !sk?.hideItem && (
         <g transform="translate(144 164) rotate(-25)">
           <path d="M-4 -26 q 20 6 18 30 q -2 14 -16 18 q 8 -16 2 -30 z" fill="#fde047" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
           <path d="M-4 -26 l -2 -6" stroke={INK} strokeWidth={4} strokeLinecap="round" />
@@ -343,9 +370,10 @@ function Monkey({ ctx }: { ctx: Ctx }) {
       {/* body */}
       <ellipse cx={100} cy={146} rx={42} ry={40} fill={body} stroke={INK} strokeWidth={4} />
       <ellipse cx={100} cy={152} rx={26} ry={28} fill={accent} />
+      {sk?.torso}
       {/* feet */}
-      <ellipse cx={76} cy={186} rx={18} ry={9} fill={accent} stroke={INK} strokeWidth={3} />
-      <ellipse cx={124} cy={186} rx={18} ry={9} fill={accent} stroke={INK} strokeWidth={3} />
+      <ellipse cx={76} cy={186} rx={18} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
+      <ellipse cx={124} cy={186} rx={18} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
       {/* ears */}
       <circle cx={46} cy={80} r={18} fill={body} stroke={INK} strokeWidth={4} />
       <circle cx={46} cy={80} r={9} fill={accent} />
@@ -354,14 +382,16 @@ function Monkey({ ctx }: { ctx: Ctx }) {
       {/* head */}
       <ellipse cx={100} cy={80} rx={50} ry={44} fill={body} stroke={INK} strokeWidth={4} />
       {/* hair tufts grow with level */}
-      <path d="M92 38 q 8 -16 16 0" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />
-      {level >= 2 && <path d="M80 42 q 2 -14 12 -6 M108 36 q 10 -8 12 6" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />}
+      {!sk?.hideTop && <path d="M92 38 q 8 -16 16 0" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />}
+      {level >= 2 && !sk?.hideTop && <path d="M80 42 q 2 -14 12 -6 M108 36 q 10 -8 12 6" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />}
+      {sk?.head}
       {/* face patch */}
       <circle cx={80} cy={78} r={21} fill={accent} />
       <circle cx={120} cy={78} r={21} fill={accent} />
       <ellipse cx={100} cy={98} rx={30} ry={22} fill={accent} />
       <circle cx={93} cy={92} r={2.5} fill={INK} />
       <circle cx={107} cy={92} r={2.5} fill={INK} />
+      {sk?.mask}
       <Eyes cx1={82} cx2={118} cy={78} r={11} blink={blink} mood={mood} />
       <Mouth cx={100} cy={102} mood={mood} width={28} />
       {level >= 4 && (
@@ -375,7 +405,9 @@ function Monkey({ ctx }: { ctx: Ctx }) {
 }
 
 function Croc({ ctx }: { ctx: Ctx }) {
-  const { body, accent, mood, blink, level } = ctx
+  const { body, accent, mood, blink, level, sk } = ctx
+  const limb = sk?.limb ?? body
+  const foot = sk?.foot ?? body
   return (
     <g>
       {/* tail */}
@@ -386,25 +418,28 @@ function Croc({ ctx }: { ctx: Ctx }) {
       <ellipse cx={100} cy={140} rx={46} ry={44} fill={body} stroke={INK} strokeWidth={4} />
       <ellipse cx={100} cy={150} rx={28} ry={30} fill={accent} />
       <path d="M86 146 h28 M88 156 h24 M90 166 h20" stroke={INK} strokeWidth={2} opacity={0.25} strokeLinecap="round" />
+      {sk?.torso}
       {/* arms tucked in */}
       <path d="M62 128 q -12 14 -4 30" fill="none" stroke={INK} strokeWidth={16} strokeLinecap="round" />
-      <path d="M62 128 q -12 14 -4 30" fill="none" stroke={body} strokeWidth={10} strokeLinecap="round" />
+      <path d="M62 128 q -12 14 -4 30" fill="none" stroke={limb} strokeWidth={10} strokeLinecap="round" />
       <path d="M138 128 q 12 14 4 30" fill="none" stroke={INK} strokeWidth={16} strokeLinecap="round" />
-      <path d="M138 128 q 12 14 4 30" fill="none" stroke={body} strokeWidth={10} strokeLinecap="round" />
+      <path d="M138 128 q 12 14 4 30" fill="none" stroke={limb} strokeWidth={10} strokeLinecap="round" />
       {/* feet */}
-      <ellipse cx={78} cy={184} rx={17} ry={9} fill={body} stroke={INK} strokeWidth={3} />
-      <ellipse cx={122} cy={184} rx={17} ry={9} fill={body} stroke={INK} strokeWidth={3} />
+      <ellipse cx={78} cy={184} rx={17} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
+      <ellipse cx={122} cy={184} rx={17} ry={9} fill={foot} stroke={INK} strokeWidth={3} />
       {/* back ridge on the head, more at level 2+ */}
-      {level >= 2 && <path d="M88 44 l 5 -10 l 5 10 M102 44 l 5 -10 l 5 10" fill={accent} stroke={INK} strokeWidth={2} strokeLinejoin="round" />}
+      {level >= 2 && !sk?.hideTop && <path d="M88 44 l 5 -10 l 5 10 M102 44 l 5 -10 l 5 10" fill={accent} stroke={INK} strokeWidth={2} strokeLinejoin="round" />}
       {/* head and long snout */}
       <ellipse cx={100} cy={76} rx={50} ry={38} fill={body} stroke={INK} strokeWidth={4} />
+      {/* eyes sit on top bumps (drawn before the snout so a hood can cover head and bumps together) */}
+      <circle cx={78} cy={60} r={16} fill={body} stroke={INK} strokeWidth={4} />
+      <circle cx={122} cy={60} r={16} fill={body} stroke={INK} strokeWidth={4} />
+      {sk?.head}
       <rect x={50} y={84} width={100} height={42} rx={20} fill={body} stroke={INK} strokeWidth={4} />
       <rect x={58} y={106} width={84} height={16} rx={8} fill={accent} />
       <circle cx={84} cy={92} r={3.5} fill={INK} />
       <circle cx={116} cy={92} r={3.5} fill={INK} />
-      {/* eyes sit on top bumps */}
-      <circle cx={78} cy={60} r={16} fill={body} stroke={INK} strokeWidth={4} />
-      <circle cx={122} cy={60} r={16} fill={body} stroke={INK} strokeWidth={4} />
+      {sk?.mask}
       <Eyes cx1={78} cx2={122} cy={62} r={11} blink={blink} mood={mood} />
       <Mouth cx={100} cy={108} mood={mood} width={60} />
       {mood !== 'happy' && mood !== 'talking' && (

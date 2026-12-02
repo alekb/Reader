@@ -122,6 +122,7 @@ function collectPhrases() {
   for (const p of PAINTS) set.add(p.name)
   for (const t of TRICKS) set.add(t.line)
   for (const st of STICKERS) set.add(`A ${st.name} sticker!`)
+  for (const p of PARTS.filter((x) => x.slot === 'skin')) set.add(`You won the ${p.name} skin!`)
   for (let n = 2; n <= 30; n++) set.add(`Level ${n}, ${levelName(n)}!`)
   for (const p of ['Level up!', 'You unlocked something new!', 'A surprise egg! Tap it to hatch it.']) set.add(p)
   for (const g of GPCS) set.add(`like ${g.keyword}.`)

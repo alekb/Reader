@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Character } from '../components/Character'
+import { SkinWheel } from '../components/SkinWheel'
 import { Screen, TopBar } from '../components/ui'
 import { CHARACTERS } from '../content/characters'
 import type { CharacterBase } from '../content/characters'
-import { PAINTS, SLOTS, SLOT_LABEL, levelName, levelProgress, partsForSlot, unlockDescription } from '../content/parts'
+import { PAINTS, PART_BY_ID, SKIN_HIDES_HAT, SLOTS, SLOT_LABEL, levelName, levelProgress, partsForSlot, unlockDescription } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { useProgress } from '../store/progressStore'
+import { islandsToNextSpin, nextSpin, wheelSkins } from '../engine/spins'
 import { sfx } from '../speech/sfx'
 import { say } from '../speech/phonics'
 
@@ -19,7 +21,17 @@ export function Wardrobe() {
   const equip = useProgress((s) => s.equip)
   const setPaint = useProgress((s) => s.setPaint)
   const setCharacter = useProgress((s) => s.setCharacter)
-  const [tab, setTab] = useState<Tab>('color')
+  const spinSkinWheel = useProgress((s) => s.spinSkinWheel)
+  const spinWaiting = nextSpin(progress) !== null
+  // A waiting spin opens the Skin tab and the wheel straight away.
+  const [tab, setTab] = useState<Tab>(spinWaiting ? 'skin' : 'color')
+  const [wheel, setWheel] = useState<{ prizes: ReturnType<typeof wheelSkins> } | null>(null)
+  useEffect(() => {
+    if (tab === 'skin' && spinWaiting && !wheel) setWheel({ prizes: wheelSkins(progress) })
+    // Only when the tab is opened, not again after the wheel closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
+  const islandsLeft = islandsToNextSpin(progress)
   const lp = levelProgress(progress.xp)
   const slot: Slot | null = tab === 'paint' ? null : tab
   const parts = slot ? partsForSlot(slot, progress.character) : []
@@ -27,6 +39,8 @@ export function Wardrobe() {
   const unlockedCount = slot ? parts.filter((p) => has(p.id)).length : PAINTS.filter((x) => has(x.id)).length
   const total = slot ? parts.length : PAINTS.length
   const nextPaint = PAINTS.find((x) => !has(x.id))
+  const wornSkin = progress.look.skin
+  const hatHiddenBy = wornSkin && SKIN_HIDES_HAT.has(wornSkin) ? PART_BY_ID[wornSkin]?.name : null
 
   const pick = (base: CharacterBase) => {
     sfx.pop()
@@ -59,7 +73,7 @@ export function Wardrobe() {
 
       <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-sm">
         {[...SLOTS, 'paint' as const].map((s) => (
-          <button key={s} onClick={() => setTab(s)} className={`flex-1 rounded-xl px-1 py-2 text-xs font-extrabold ${tab === s ? 'bg-grape text-white' : 'text-ink/60'}`}>
+          <button key={s} onClick={() => setTab(s)} className={`flex-1 rounded-xl px-0.5 py-2 text-xs font-extrabold ${tab === s ? 'bg-grape text-white' : 'text-ink/60'}`}>
             {s === 'paint' ? 'Paint' : SLOT_LABEL[s]}
           </button>
         ))}
@@ -123,6 +137,17 @@ export function Wardrobe() {
         </div>
       )}
 
+      {slot === 'skin' && spinWaiting && (
+        <button onClick={() => setWheel({ prizes: wheelSkins(progress) })} className="btn btn-primary animate-pop self-center text-lg">
+          🎡 Spin the wheel!
+        </button>
+      )}
+      {slot === 'skin' && !spinWaiting && islandsLeft !== null && wheelSkins(progress).length > 0 && (
+        <div className="text-center text-xs font-bold text-ink/50">
+          🎡 Next wheel spin: finish {islandsLeft} more {islandsLeft === 1 ? 'island' : 'islands'}
+        </div>
+      )}
+      {slot === 'hat' && hatHiddenBy && <div className="text-center text-xs font-bold text-ink/50">The {hatHiddenBy} skin has its own headgear. Pick another skin to show a hat.</div>}
       {slot && (
       <div className="grid grid-cols-3 gap-3">
         {slot !== 'color' && (
@@ -131,10 +156,10 @@ export function Wardrobe() {
               sfx.pop()
               equip(slot, null)
             }}
-            className={`tile flex-col gap-1 p-3 ${progress.look[slot] === null ? 'ring-4 ring-grape bg-sun' : ''}`}
+            className={`tile flex-col gap-1 p-3 ${progress.look[slot] == null ? 'ring-4 ring-grape bg-sun' : ''}`}
           >
-            <div className="text-4xl">🚫</div>
-            <div className="text-sm font-extrabold">None</div>
+            {slot === 'skin' ? <Character base={progress.character} look={{ ...progress.look, skin: null }} level={lp.level} size={64} /> : <div className="text-4xl">🚫</div>}
+            <div className="text-sm font-extrabold">{slot === 'skin' ? 'Classic' : 'None'}</div>
           </button>
         )}
         {parts.map((p) => {
@@ -151,9 +176,9 @@ export function Wardrobe() {
               }}
               className={`tile flex-col gap-1 p-2 ${wearing ? 'ring-4 ring-grape bg-sun' : ''} ${unlocked ? '' : 'opacity-60'}`}
             >
-              {slot === 'color' ? (
+              {slot === 'color' || slot === 'skin' ? (
                 <div className={unlocked ? '' : 'grayscale'}>
-                  <Character base={progress.character} look={{ ...progress.look, color: p.id }} level={lp.level} size={64} />
+                  <Character base={progress.character} look={{ ...progress.look, [slot]: p.id }} level={lp.level} size={64} />
                 </div>
               ) : (
                 <div className={`flex h-16 w-16 items-center justify-center text-4xl ${unlocked ? '' : 'grayscale'}`}>{p.icon}</div>
@@ -164,6 +189,19 @@ export function Wardrobe() {
           )
         })}
       </div>
+      )}
+      {wheel && (
+        <SkinWheel
+          base={progress.character}
+          look={progress.look}
+          level={lp.level}
+          prizes={wheel.prizes}
+          spin={spinSkinWheel}
+          onClose={(wear) => {
+            setWheel(null)
+            if (wear) equip('skin', wear)
+          }}
+        />
       )}
     </Screen>
   )
