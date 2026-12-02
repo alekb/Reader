@@ -153,7 +153,9 @@ function unlockMet(u: Unlock, p: Progress, f: UnlockFacts): boolean {
 export function newlyUnlockedIds(p: Progress, now: number): string[] {
   const facts: UnlockFacts = { streak: currentStreak(p.streak, now), words: Object.keys(p.knownWords).length, sounds: soundsKnown(p) }
   const have = new Set(p.unlockedParts)
-  return UNLOCKABLES.filter((x) => !have.has(x.id) && unlockMet(x.unlock, p, facts)).map((x) => x.id)
+  // The first skin always comes from the wheel: earned skins wait until the first spin is used.
+  const skinsWait = !(p.spinsUsed ?? []).includes('first')
+  return UNLOCKABLES.filter((x) => !have.has(x.id) && !(skinsWait && x.id.startsWith('skin-')) && unlockMet(x.unlock, p, facts)).map((x) => x.id)
 }
 
 /** Convenience: all GPC ids taught through the child's current group (for content filtering). */

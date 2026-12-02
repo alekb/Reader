@@ -8,6 +8,7 @@ import { PARTS, PART_BY_ID, SKIN_HIDES_HAT, defaultLook, defaultPartIds, kindOf,
 import { createProgress, migrateProgress } from '../engine/progress'
 import { EARN_ONLY_SKINS, earnedSpinIds, islandsToNextSpin, nextSpin, wheelSkins } from '../engine/spins'
 import { mergeProgress } from '../firebase/sync'
+import { newlyUnlockedIds } from '../engine/curriculum'
 
 const SKINS = PARTS.filter((p) => p.slot === 'skin')
 const ids = { head: 'h', torso: 't' }
@@ -86,6 +87,12 @@ describe('skin wheel', () => {
     expect(nextSpin({ ...p, completedGroups: [1, 2, 3] })).toBe('islands-3')
     const allWon = { ...p, completedGroups: [1, 2, 3], unlockedParts: [...p.unlockedParts, ...SKINS.map((s) => s.id).filter((id) => !EARN_ONLY_SKINS.has(id))] }
     expect(nextSpin(allWon)).toBeNull()
+  })
+  it('earned skins wait until the first spin is used, so the first skin always comes from the wheel', () => {
+    const now = Date.now()
+    const p = { ...kid(), sessionsCompleted: 10, xp: 500 }
+    expect(newlyUnlockedIds(p, now).filter((id) => id.startsWith('skin-'))).toEqual([])
+    expect(newlyUnlockedIds({ ...p, spinsUsed: ['first'] }, now)).toEqual(expect.arrayContaining(['skin-ninja', 'skin-dino', 'skin-hero']))
   })
   it('sync keeps a spin used on either device used', () => {
     const a = { ...kid(), spinsUsed: ['first'], unlockedParts: [...kid().unlockedParts, 'skin-dino'] }
