@@ -1,6 +1,7 @@
 /**
  * Mix-and-match character parts. A look is one part per slot:
- * colour (per character), hat, face, outfit and aura. Every part is its own
+ * colour (per character), skin (a whole costume, drawn in skins.tsx), hat,
+ * face, outfit and aura. Every part is its own
  * unlock, so the child gets a new reward moment every session or two.
  *
  * Character levels (the buddy itself growing) are also defined here.
@@ -9,9 +10,9 @@ import { CHARACTERS, CHARACTER_BY_BASE } from './characters'
 import type { CharacterBase } from './characters'
 import { GROUPS } from './gpcs'
 
-export type Slot = 'color' | 'hat' | 'face' | 'outfit' | 'aura'
-export const SLOTS: Slot[] = ['color', 'hat', 'face', 'outfit', 'aura']
-export const SLOT_LABEL: Record<Slot, string> = { color: 'Color', hat: 'Hat', face: 'Face', outfit: 'Outfit', aura: 'Aura' }
+export type Slot = 'color' | 'skin' | 'hat' | 'face' | 'outfit' | 'aura'
+export const SLOTS: Slot[] = ['color', 'skin', 'hat', 'face', 'outfit', 'aura']
+export const SLOT_LABEL: Record<Slot, string> = { color: 'Color', skin: 'Skin', hat: 'Hat', face: 'Face', outfit: 'Outfit', aura: 'Aura' }
 
 export type Unlock =
   | { type: 'default' }
@@ -65,6 +66,15 @@ const COLOR_TIERS: { id: string; name: string; unlock: Unlock; colors: Record<Ch
 export const PARTS: Part[] = [
   // ---- colours (9 per character) ----
   ...BASES.flatMap((b) => COLOR_TIERS.map((t) => colorPart(b, t.id, `${t.name} ${CHARACTER_BY_BASE[b].name}`, t.colors[b][0], t.colors[b][1], t.unlock))),
+  // ---- skins: whole costumes; every buddy can wear every one, in any colour ----
+  part('skin', 'ninja', 'Ninja', '🥷', { type: 'default' }),
+  part('skin', 'pirate', 'Pirate', '🏴‍☠️', { type: 'group', group: 2 }),
+  part('skin', 'dino', 'Dino', '🦖', { type: 'xp', xp: 200 }),
+  part('skin', 'knight', 'Knight', '⚔️', { type: 'words', count: 40 }),
+  part('skin', 'hero', 'Super', '🦸', { type: 'sessions', count: 6 }),
+  part('skin', 'racer', 'Racer', '🏁', { type: 'streak', days: 3 }),
+  part('skin', 'viking', 'Viking', '🪓', { type: 'group', group: 6 }),
+  part('skin', 'astro', 'Astro', '🧑‍🚀', { type: 'sounds', count: 20 }),
   // ---- hats ----
   part('hat', 'cap', 'Beach Cap', '🧢', { type: 'group', group: 1 }),
   part('hat', 'party', 'Party Hat', '🎉', { type: 'streak', days: 2 }),
@@ -102,6 +112,9 @@ export const PARTS: Part[] = [
 
 export const PART_BY_ID: Record<string, Part> = Object.fromEntries(PARTS.map((p) => [p.id, p]))
 
+/** Skins with their own headgear: the hat is not drawn while one is worn. */
+export const SKIN_HIDES_HAT = new Set(['skin-knight', 'skin-astro', 'skin-pirate', 'skin-dino', 'skin-viking'])
+
 /** Paint colours for hats and outfits. */
 export interface Paint {
   id: string
@@ -138,7 +151,7 @@ export interface Look extends Record<Slot, string | null> {
 }
 
 export function defaultLook(base: CharacterBase): Look {
-  return { color: `color-${base}-classic`, hat: null, face: null, outfit: null, aura: null, hatPaint: null, outfitPaint: null }
+  return { color: `color-${base}-classic`, skin: null, hat: null, face: null, outfit: null, aura: null, hatPaint: null, outfitPaint: null }
 }
 
 export function partsForSlot(slot: Slot, base: CharacterBase): Part[] {

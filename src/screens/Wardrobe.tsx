@@ -4,7 +4,7 @@ import { Character } from '../components/Character'
 import { Screen, TopBar } from '../components/ui'
 import { CHARACTERS } from '../content/characters'
 import type { CharacterBase } from '../content/characters'
-import { PAINTS, SLOTS, SLOT_LABEL, levelName, levelProgress, partsForSlot, unlockDescription } from '../content/parts'
+import { PAINTS, PART_BY_ID, SKIN_HIDES_HAT, SLOTS, SLOT_LABEL, levelName, levelProgress, partsForSlot, unlockDescription } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { useProgress } from '../store/progressStore'
 import { sfx } from '../speech/sfx'
@@ -27,6 +27,8 @@ export function Wardrobe() {
   const unlockedCount = slot ? parts.filter((p) => has(p.id)).length : PAINTS.filter((x) => has(x.id)).length
   const total = slot ? parts.length : PAINTS.length
   const nextPaint = PAINTS.find((x) => !has(x.id))
+  const wornSkin = progress.look.skin
+  const hatHiddenBy = wornSkin && SKIN_HIDES_HAT.has(wornSkin) ? PART_BY_ID[wornSkin]?.name : null
 
   const pick = (base: CharacterBase) => {
     sfx.pop()
@@ -59,7 +61,7 @@ export function Wardrobe() {
 
       <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-sm">
         {[...SLOTS, 'paint' as const].map((s) => (
-          <button key={s} onClick={() => setTab(s)} className={`flex-1 rounded-xl px-1 py-2 text-xs font-extrabold ${tab === s ? 'bg-grape text-white' : 'text-ink/60'}`}>
+          <button key={s} onClick={() => setTab(s)} className={`flex-1 rounded-xl px-0.5 py-2 text-xs font-extrabold ${tab === s ? 'bg-grape text-white' : 'text-ink/60'}`}>
             {s === 'paint' ? 'Paint' : SLOT_LABEL[s]}
           </button>
         ))}
@@ -123,6 +125,7 @@ export function Wardrobe() {
         </div>
       )}
 
+      {slot === 'hat' && hatHiddenBy && <div className="text-center text-xs font-bold text-ink/50">The {hatHiddenBy} skin has its own headgear. Pick another skin to show a hat.</div>}
       {slot && (
       <div className="grid grid-cols-3 gap-3">
         {slot !== 'color' && (
@@ -131,10 +134,10 @@ export function Wardrobe() {
               sfx.pop()
               equip(slot, null)
             }}
-            className={`tile flex-col gap-1 p-3 ${progress.look[slot] === null ? 'ring-4 ring-grape bg-sun' : ''}`}
+            className={`tile flex-col gap-1 p-3 ${progress.look[slot] == null ? 'ring-4 ring-grape bg-sun' : ''}`}
           >
-            <div className="text-4xl">🚫</div>
-            <div className="text-sm font-extrabold">None</div>
+            {slot === 'skin' ? <Character base={progress.character} look={{ ...progress.look, skin: null }} level={lp.level} size={64} /> : <div className="text-4xl">🚫</div>}
+            <div className="text-sm font-extrabold">{slot === 'skin' ? 'Classic' : 'None'}</div>
           </button>
         )}
         {parts.map((p) => {
@@ -151,9 +154,9 @@ export function Wardrobe() {
               }}
               className={`tile flex-col gap-1 p-2 ${wearing ? 'ring-4 ring-grape bg-sun' : ''} ${unlocked ? '' : 'opacity-60'}`}
             >
-              {slot === 'color' ? (
+              {slot === 'color' || slot === 'skin' ? (
                 <div className={unlocked ? '' : 'grayscale'}>
-                  <Character base={progress.character} look={{ ...progress.look, color: p.id }} level={lp.level} size={64} />
+                  <Character base={progress.character} look={{ ...progress.look, [slot]: p.id }} level={lp.level} size={64} />
                 </div>
               ) : (
                 <div className={`flex h-16 w-16 items-center justify-center text-4xl ${unlocked ? '' : 'grayscale'}`}>{p.icon}</div>
