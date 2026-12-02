@@ -19,6 +19,8 @@
  *   - vowels are synthesized directly from IPA.
  * Held voiced sounds (m n ng l r y w v z) then get upper harmonics added where they
  * need them, so they are audible on tablet speakers (scripts/small-speakers.mjs).
+ * Alien (nonsense) words are synthesized from their IPA, since the engine would
+ * otherwise read them as the nearest English word.
  * Output: public/audio[/male]/{sounds,letters,words,phrases}/*.mp3 + manifest.json.
  */
 import fs from 'node:fs'
@@ -58,6 +60,7 @@ const charsMod = await server.ssrLoadModule('/src/content/characters.ts')
 const partsMod = await server.ssrLoadModule('/src/content/parts.ts')
 const stickersMod = await server.ssrLoadModule('/src/content/stickers.ts')
 const lessonMod = await server.ssrLoadModule('/src/engine/lessonBuilder.ts')
+const nonsenseMod = await server.ssrLoadModule('/src/engine/nonsense.ts')
 await server.close()
 
 const { GPCS, ALPHABET } = gpcsMod
@@ -440,6 +443,14 @@ if (want('words')) {
     const file = `words/${safe}.mp3`
     manifest.words[w] = file
     jobs.push({ kind: 'words', key: w, file, run: async () => finish(trimSilence(await synth({ text: w }, 0.85)), 5, 30) })
+  }
+  // Alien (nonsense) words: from IPA, so the engine says the decoded sounds instead of guessing an English word.
+  for (const a of nonsenseMod.ALIEN_WORDS) {
+    if (words.has(a.word)) continue
+    const ipa = 'ˈ' + a.gpcs.map((id) => IPA[id][0]).join('')
+    const file = `words/${a.word}.mp3`
+    manifest.words[a.word] = file
+    jobs.push({ kind: 'words', key: a.word, file, run: async () => finish(trimSilence(await synth({ ssml: `<speak><phoneme alphabet="ipa" ph="${ipa}">${a.word}</phoneme></speak>` }, 0.8)), 5, 30) })
   }
 }
 if (want('phrases')) {

@@ -31,6 +31,8 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
   const [helped, setHelped] = useState(false)
   const word = words[index]
   const alien = word ? isNonsense(word) : false
+  // Alien words have no device-voice fallback: without a recording they are sounded out.
+  const alienOpts = alien ? { gpcs: word.gpcs } : {}
 
   useEffect(() => {
     setPhase('read')
@@ -56,7 +58,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
     setActive(null)
     if (thenWord) {
       await pause(150)
-      await speakWord(word.word)
+      await speakWord(word.word, alienOpts)
     }
   }
 
@@ -70,7 +72,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
         prompt: () => say('Tap the picture of the word you read.'),
         correction: async () => {
           await say('The word is')
-          await speakWord(word.word, { pauseAfter: 300 })
+          await speakWord(word.word, { ...alienOpts, pauseAfter: 300 })
           await say('Your turn!')
         },
         instruction: 'Tap the picture',
@@ -95,11 +97,11 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
       options: shuffleArr([word, ...distractors]).map((w) => ({ id: w.word, label: <span className="font-letter text-4xl">{w.word}</span> })),
       prompt: async () => {
         await say('Tap the word', { pauseAfter: 100 })
-        await speakWord(word.word)
+        await speakWord(word.word, alienOpts)
       },
       correction: async () => {
         await say('This one says')
-        await speakWord(word.word, { pauseAfter: 300 })
+        await speakWord(word.word, { ...alienOpts, pauseAfter: 300 })
         await say('Your turn!')
       },
       instruction: 'Tap the word you hear',
