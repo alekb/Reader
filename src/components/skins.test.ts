@@ -21,6 +21,7 @@ describe('skins', () => {
       for (const s of SKINS) expect(skinArt(kindOf(s.id)!, c.base, '#60a5fa', '#dbeafe', ids), `${s.id} on ${c.base}`).not.toBeNull()
     }
   })
+  // Draws about a thousand buddies, so it gets more time than the default on a slow CI machine.
   it('a skin changes the drawing, in every colour, level and mood', () => {
     for (const c of CHARACTERS) {
       const plain = renderToStaticMarkup(createElement(Character, { base: c.base, look: defaultLook(c.base) }))
@@ -32,7 +33,7 @@ describe('skins', () => {
             expect(svg).not.toMatch(/NaN|undefined/)
           }
     }
-  })
+  }, 30_000)
   it('an unknown skin (from a newer version of the app) is drawn as the plain buddy', () => {
     const plain = renderToStaticMarkup(createElement(Character, { base: 'robot', look: defaultLook('robot') }))
     expect(renderToStaticMarkup(createElement(Character, { base: 'robot', look: { ...defaultLook('robot'), skin: 'skin-from-the-future' } }))).toBe(plain)
