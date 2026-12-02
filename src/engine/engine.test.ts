@@ -10,7 +10,7 @@ import { migrateProgress } from './progress'
 import { newlyUnlockedIds } from './curriculum'
 import { applyAnswer, newItem, masteryOf, bumpStreak, currentStreak, dayKey, shieldState, DAY_MS } from './scheduler'
 import { buildLesson, sentenceWords, wordGpcs } from './lessonBuilder'
-import { makeNonsenseWord } from './nonsense'
+import { ALIEN_WORDS, makeNonsenseWord } from './nonsense'
 import { advanceGroups, isGroupComplete, newItemPolicy, nextGpcToIntroduce } from './curriculum'
 import { applyResult, createProgress, introduce } from './progress'
 import type { Progress } from './types'
@@ -184,6 +184,33 @@ describe('nonsense words', () => {
       const w = makeNonsenseWord(['s', 'a', 't', 'p', 'i', 'n', 'm', 'd'], rnd)
       expect(w).not.toBeNull()
       expect(WORDS.find((x) => x.word === w!.word)).toBeUndefined()
+    }
+  })
+  it('only picks words whose GPCs are all known', () => {
+    const rnd = seeded(4)
+    const known = ['s', 'a', 't', 'p', 'i', 'n']
+    for (let i = 0; i < 50; i++) expect(makeNonsenseWord(known, rnd)!.gpcs.every((id) => known.includes(id))).toBe(true)
+    expect(makeNonsenseWord(['s', 't', 'p'])).toBeNull()
+  })
+  it('every GPC group adds alien words, and the first lesson already has one', () => {
+    expect(makeNonsenseWord(GROUPS[0].gpcIds)).not.toBeNull()
+    // Split digraphs (a_e) do not fit a three-sound word, so Magic Forest has none.
+    for (const gr of GROUPS.filter((g) => g.gpcIds.some((id) => !id.includes('_')))) expect(ALIEN_WORDS.some((w) => w.gpcs.some((id) => gr.gpcIds.includes(id))), gr.title).toBe(true)
+  })
+  it('alien words are never words the app teaches', () => {
+    const real = new Set([...WORDS.map((w) => w.word), ...GPCS.map((g) => g.keyword.toLowerCase()), ...TRICKY_WORDS.map((t) => t.word.toLowerCase()), ...SENTENCES.flatMap((s) => sentenceWords(s.text))])
+    expect(ALIEN_WORDS.filter((w) => real.has(w.word)).map((w) => w.word)).toEqual([])
+    expect(new Set(ALIEN_WORDS.map((w) => w.word)).size).toBe(ALIEN_WORDS.length)
+  })
+  it('alien words follow the spelling rules the child is taught', () => {
+    for (const w of ALIEN_WORDS) {
+      const [o, v, c] = w.gpcs.map((id) => GPC_BY_ID[id])
+      expect([o, v, c].every(Boolean), w.word).toBe(true)
+      expect([!o.vowel, v.vowel, !c.vowel], w.word).toEqual([true, true, true])
+      // Soft c/g, a final v, or k after a short vowel would be read differently.
+      expect((o.id === 'c' || o.id === 'g') && /^[eiy]/.test(v.grapheme), w.word).toBe(false)
+      expect(c.id === 'v' || (v.grapheme.length === 1 && c.id === 'k'), w.word).toBe(false)
+      if (v.grapheme.length > 1) expect(['ff', 'll', 'ss', 'zz', 'ck', 'x', 'ng', 's', 'z'].includes(c.id), w.word).toBe(false)
     }
   })
 })

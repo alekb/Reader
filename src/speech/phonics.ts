@@ -91,14 +91,30 @@ export function speakLetterName(letter: string): Promise<void> {
   })
 }
 
-/** Say a whole word naturally. */
-export function speakWord(word: string, opts: { rate?: number; pauseAfter?: number } = {}): Promise<void> {
+/**
+ * Say a whole word naturally. Pass `gpcs` for an alien (nonsense) word: the
+ * device voice cannot read one, so without a recording it is sounded out quickly.
+ */
+export function speakWord(word: string, opts: { rate?: number; pauseAfter?: number; gpcs?: string[] } = {}): Promise<void> {
   return enqueue(async () => {
     const clip = await clipFor(`word:${word.toLowerCase()}`)
     if (clip) await playClip(clip)
+    else if (opts.gpcs) await soundOutInline(opts.gpcs)
     else await speakInline(word, false)
     if (opts.pauseAfter) await new Promise((r) => setTimeout(r, opts.pauseAfter))
   })
+}
+
+/** Each sound back to back, inside a chain job. */
+async function soundOutInline(gpcIds: string[]): Promise<void> {
+  for (const id of gpcIds) {
+    const gpc = GPC_BY_ID[id]
+    if (!gpc) continue
+    const clip = await clipFor(id)
+    if (clip) await playClip(clip)
+    else await speakInline(gpc.speak, gpc.stretchy)
+    await new Promise((r) => setTimeout(r, 120))
+  }
 }
 
 /** Sound out a word: each sound with a short gap, then (optionally) the whole word. */
