@@ -1,5 +1,5 @@
 /**
- * Skins: full costumes that go over a buddy. Each of the eight skins is drawn
+ * Skins: full costumes that go over a buddy. Each of the nine skins is drawn
  * once and fitted to every buddy through its measurements (SKIN_GEO), so all
  * five buddies can wear all of them in any colour.
  *
@@ -123,6 +123,8 @@ export interface SkinArt {
   hideTop?: boolean
   /** Hide the thing the buddy holds as it grows (Bongo's banana). */
   hideItem?: boolean
+  /** Hide Fuzz's own two teeth, when the costume brings its own. */
+  hideTeeth?: boolean
   /** Bolt's right leg becomes a wooden peg. */
   pegLeg?: boolean
 }
@@ -572,6 +574,64 @@ export function skinArt(kind: string, base: CharacterBase, body: string, accent:
             </g>
           </g>
         ),
+      }
+    }
+
+    // ------------------------------------------------------------ vampire
+    case 'vampire': {
+      const { tx0, tx1, ty0 } = g
+      const night = '#18181b'
+      const blood = '#b91c1c'
+      // The cape hem is four bat-wing scallops between L and L + W.
+      const L = tx0 - 35
+      const W = tx1 + 35 - L
+      // Collar tips stand out past the sides of the head.
+      const tipY = g.ey - g.er - 6
+      const tip = halfHead(g.ey) + 22
+      const baseY = g.sh[2] + 14
+      const collar = (d: number, inset: number) =>
+        `M${CX + d * 14} ${baseY} L${CX + d * (tip - inset)} ${tipY + inset * 1.6} Q${CX + d * (tip - 4 - inset)} ${(tipY + baseY) / 2} ${CX + d * (halfHead(g.ey) + 16 - inset)} ${baseY + 8} z`
+      const hairY = g.ey - g.er - 5
+      return {
+        foot: night,
+        hideTop: true,
+        hideTeeth: true,
+        back: (
+          <g>
+            <path d={`M${tx0 + 7} ${ty0 + 4} Q${tx0 - 43} ${ty0 + 30} ${L} 199 ${[0, 1, 2, 3].map((i) => `Q${L + (W * (i + 0.5)) / 4} 178 ${L + (W * (i + 1)) / 4} 199`).join(' ')} Q${tx1 + 43} ${ty0 + 30} ${tx1 - 7} ${ty0 + 4} z`} fill={night} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+            {[-1, 1].map((d) => (
+              <g key={d}>
+                <path d={collar(d, 0)} fill={night} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+                <path d={collar(d, 6)} fill={blood} />
+              </g>
+            ))}
+          </g>
+        ),
+        torso: (
+          <Torso fill={night}>
+            <path d="M82 118 L100 152 L118 118 z" fill={WHITE} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+            <path d="M82 118 l-8 16 l18 10 M118 118 l8 16 l-18 10" fill="none" stroke={SHADE} strokeWidth={2.5} strokeLinejoin="round" />
+            <path d="M100 129 l-13 -7 v14 z M100 129 l13 -7 v14 z" fill={blood} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+            <circle cx={100} cy={129} r={3.5} fill={blood} stroke={INK} strokeWidth={2.5} />
+            <circle cx={100} cy={160} r={3} fill={GOLD} stroke={INK} strokeWidth={1.5} />
+            <circle cx={100} cy={170} r={3} fill={GOLD} stroke={INK} strokeWidth={1.5} />
+          </Torso>
+        ),
+        head: (
+          <Head>
+            {/* slicked-back hair with a widow's peak */}
+            <path d={`M-10 -10 H210 V${hairY + 8} Q${CX + 30} ${hairY - 12} ${CX} ${hairY + 13} Q${CX - 30} ${hairY - 12} -10 ${hairY + 8} z`} fill={night} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+            <path d={`M${CX - 24} ${g.top + 7} Q${CX - 6} ${g.top + 2} ${CX + 10} ${g.top + 6}`} fill="none" stroke="#52525b" strokeWidth={3} strokeLinecap="round" />
+          </Head>
+        ),
+        over: (
+          <g>
+            {[-1, 1].map((d) => (
+              <path key={d} d={`M${CX + d * 6} ${g.mouthY - 3} h${d * 11} l${-d * 4} 17 z`} fill={WHITE} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+            ))}
+          </g>
+        ),
+        front: gloves(WHITE),
       }
     }
 

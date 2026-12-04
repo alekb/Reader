@@ -12,7 +12,7 @@ import type { Part } from '../content/parts'
 import type { Progress } from './types'
 
 /** Skins that can only be earned, never won. */
-export const EARN_ONLY_SKINS = new Set(['skin-astro', 'skin-viking'])
+export const EARN_ONLY_SKINS = new Set(['skin-astro', 'skin-viking', 'skin-vampire'])
 
 /** A spin for finishing this many islands (on top of the first one). */
 export const SPIN_ISLANDS = [3, 6, 9, 12, 15]

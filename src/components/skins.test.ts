@@ -9,13 +9,14 @@ import { createProgress, migrateProgress } from '../engine/progress'
 import { EARN_ONLY_SKINS, earnedSpinIds, islandsToNextSpin, nextSpin, wheelSkins } from '../engine/spins'
 import { mergeProgress } from '../firebase/sync'
 import { newlyUnlockedIds } from '../engine/curriculum'
+import { GROUPS } from '../content/gpcs'
 
 const SKINS = PARTS.filter((p) => p.slot === 'skin')
 const ids = { head: 'h', torso: 't' }
 
 describe('skins', () => {
   it('every buddy can wear every skin', () => {
-    expect(SKINS.length).toBe(8)
+    expect(SKINS.length).toBe(9)
     for (const c of CHARACTERS) {
       expect(partsForSlot('skin', c.base).length).toBe(SKINS.length)
       for (const s of SKINS) expect(skinArt(kindOf(s.id)!, c.base, '#60a5fa', '#dbeafe', ids), `${s.id} on ${c.base}`).not.toBeNull()
@@ -81,6 +82,15 @@ describe('skin wheel', () => {
     expect(ids).not.toContain('skin-ninja')
     for (const id of EARN_ONLY_SKINS) expect(ids).not.toContain(id)
     expect(ids.length).toBe(SKINS.length - EARN_ONLY_SKINS.size - 1)
+  })
+  it('the vampire is the hardest skin: only for finishing the last island, never on the wheel', () => {
+    const last = GROUPS[GROUPS.length - 1].id
+    expect(PART_BY_ID['skin-vampire'].unlock).toEqual({ type: 'group', group: last })
+    expect(EARN_ONLY_SKINS.has('skin-vampire')).toBe(true)
+    const now = Date.now()
+    const nearly = { ...kid(), spinsUsed: ['first'], xp: 99999, sessionsCompleted: 999, completedGroups: GROUPS.slice(0, -1).map((g) => g.id) }
+    expect(newlyUnlockedIds(nearly, now)).not.toContain('skin-vampire')
+    expect(newlyUnlockedIds({ ...nearly, completedGroups: GROUPS.map((g) => g.id) }, now)).toContain('skin-vampire')
   })
   it('a used spin is gone, and no spin waits when nothing is left to win', () => {
     const p = { ...kid(), spinsUsed: ['first'] }

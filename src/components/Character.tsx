@@ -327,7 +327,7 @@ function Monster({ ctx }: { ctx: Ctx }) {
       {sk?.mask}
       <Eyes cx1={82} cx2={122} cy={88} r={16} blink={blink} mood={mood} />
       <Mouth cx={100} cy={118} mood={mood} width={40} />
-      {mood !== 'happy' && mood !== 'talking' && (
+      {mood !== 'happy' && mood !== 'talking' && !sk?.hideTeeth && (
         <g fill="white" stroke={INK} strokeWidth={2}>
           <path d="M88 118 l 5 9 l 5 -9 z" />
           <path d="M104 118 l 5 9 l 5 -9 z" />

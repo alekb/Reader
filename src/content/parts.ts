@@ -67,7 +67,7 @@ export const PARTS: Part[] = [
   // ---- colours (9 per character) ----
   ...BASES.flatMap((b) => COLOR_TIERS.map((t) => colorPart(b, t.id, `${t.name} ${CHARACTER_BY_BASE[b].name}`, t.colors[b][0], t.colors[b][1], t.unlock))),
   // ---- skins: whole costumes; every buddy can wear every one, in any colour ----
-  // The first one is won on the skin wheel (engine/spins.ts); Astro and Viking are never on it.
+  // The first one is won on the skin wheel (engine/spins.ts); Astro, Viking and Vampire are never on it.
   part('skin', 'ninja', 'Ninja', '🥷', { type: 'sessions', count: 3 }),
   part('skin', 'pirate', 'Pirate', '🏴‍☠️', { type: 'group', group: 2 }),
   part('skin', 'dino', 'Dino', '🦖', { type: 'xp', xp: 200 }),
@@ -76,6 +76,8 @@ export const PARTS: Part[] = [
   part('skin', 'racer', 'Racer', '🏁', { type: 'streak', days: 3 }),
   part('skin', 'viking', 'Viking', '🪓', { type: 'group', group: 6 }),
   part('skin', 'astro', 'Astro', '🧑‍🚀', { type: 'sounds', count: 20 }),
+  // The hardest skin to get: the whole journey, every island.
+  part('skin', 'vampire', 'Vampire', '🧛', { type: 'group', group: GROUPS.length }),
   // ---- hats ----
   part('hat', 'cap', 'Beach Cap', '🧢', { type: 'group', group: 1 }),
   part('hat', 'party', 'Party Hat', '🎉', { type: 'streak', days: 2 }),
@@ -114,7 +116,7 @@ export const PARTS: Part[] = [
 export const PART_BY_ID: Record<string, Part> = Object.fromEntries(PARTS.map((p) => [p.id, p]))
 
 /** Skins with their own headgear: the hat is not drawn while one is worn. */
-export const SKIN_HIDES_HAT = new Set(['skin-knight', 'skin-astro', 'skin-pirate', 'skin-dino', 'skin-viking'])
+export const SKIN_HIDES_HAT = new Set(['skin-knight', 'skin-astro', 'skin-pirate', 'skin-dino', 'skin-viking', 'skin-vampire'])
 
 /** Paint colours for hats and outfits. */
 export interface Paint {
