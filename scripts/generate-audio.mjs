@@ -17,7 +17,7 @@
  *     appear, looped the same way,
  *   - stops (t p k d g b) keep only the burst plus a few ms, so "t" not "tuh",
  *   - vowels are synthesized directly from IPA.
- * Held voiced sounds (m n ng l r y w v z) then get upper harmonics added where they
+ * Held voiced sounds (m n ng l r y w v z) then get their own overtones turned up where they
  * need them, so they are audible on tablet speakers (scripts/small-speakers.mjs).
  * Alien (nonsense) words are synthesized from their IPA, since the engine would
  * otherwise read them as the nearest English word.

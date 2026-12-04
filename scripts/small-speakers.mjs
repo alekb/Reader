@@ -2,10 +2,15 @@
  * Makes humming sounds audible on tablet and phone speakers.
  *
  * A held /m/ or /n/ cut from a TTS syllable is almost a pure tone at the voice's
- * pitch (120-260 Hz). Headphones play that, but small speakers reproduce little
- * below ~500 Hz, so on a tablet those clips come out nearly silent. We add the
- * missing upper harmonics (2f, 3f, 4f ...), derived from the clip itself: small
- * speakers can play them, and the ear still hears the original pitch.
+ * pitch (120-260 Hz), with its overtones some 30 dB quieter. Headphones play the
+ * tone, but small speakers reproduce little below ~500 Hz, so on a tablet those
+ * clips come out nearly silent. We turn up the clip's own overtones (500-4000 Hz),
+ * which small speakers can play.
+ *
+ * They must be the voice's own: the overtones are where an "mmm" differs from an
+ * "nnn" and what makes either sound like a person. Overtones made up from the tone
+ * (by distorting it) are the same buzz for every sound, and on a tablet that buzz
+ * is all there is to hear.
  */
 
 /** RBJ biquad, Q = 0.707. */
@@ -58,37 +63,36 @@ export function speakerLevel(pcm, sr) {
   return 20 * Math.log10(best + 1e-9)
 }
 
-/** Harmonics of the voiced hum (below 450 Hz), kept to the 450-4000 Hz band small speakers play. */
-function harmonics(pcm, sr) {
-  const hum = lowpass(pcm, sr, 450)
-  const peak = peakOf(hum) || 1
-  // Asymmetric soft saturation gives both even and odd harmonics, falling off smoothly,
-  // so the ear still hears the original pitch (a hum is periodic, so no other tones appear).
-  const bias = 0.4
-  const shaped = hum.map((x) => Math.tanh((2.5 * x) / peak + bias) - Math.tanh(bias))
-  return lowpass(highpass(shaped, sr, 450), sr, 4000)
+/** The clip's own overtones: the 450-4000 Hz band, which small speakers play. */
+function overtones(pcm, sr) {
+  return lowpass(highpass(pcm, sr, 450), sr, 4000)
 }
 
 /**
- * Raise a clip's small-speaker level to `target` dBFS by mixing in harmonics, keeping
+ * Raise a clip's small-speaker level to `target` dBFS by turning up its own overtones, keeping
  * its peak where it was. Clips already at least `threshold` dBFS are returned unchanged.
  */
 export function boostForSmallSpeakers(pcm, sr, { threshold = -22, target = -18 } = {}) {
   if (speakerLevel(pcm, sr) >= threshold) return pcm
   const peak = peakOf(pcm)
-  const h = harmonics(pcm, sr)
+  const h = overtones(pcm, sr)
   const mix = (amount) => {
     const out = pcm.map((x, i) => x + amount * h[i])
     const g = peak / (peakOf(out) || 1)
-    return out.map((x) => x * g)
+    return { pcm: out.map((x) => x * g), g }
   }
-  // The level rises with the amount (up to a point): binary-search the amount that hits the target.
+  // The level rises with the amount: binary-search the amount that hits the target. Keeping the
+  // peak means everything else gets quieter as the overtones come up, so stop short of the target
+  // rather than turn everything down by more than 8 dB (the low tone that carries the pitch
+  // ends up a little more than that quieter).
+  const MIN_GAIN = 0.4
   let lo = 0
-  let hi = 4
+  let hi = 16
   for (let i = 0; i < 20; i++) {
     const mid = (lo + hi) / 2
-    if (speakerLevel(mix(mid), sr) < target) lo = mid
+    const m = mix(mid)
+    if (m.g >= MIN_GAIN && speakerLevel(m.pcm, sr) < target) lo = mid
     else hi = mid
   }
-  return mix(hi)
+  return mix(lo).pcm
 }
