@@ -9,25 +9,28 @@ import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import { pickSoundDistractors } from './common'
 import type { ActivityProps } from './common'
 import { LetterTrace } from './LetterTrace'
+import { traceTexts } from '../../content/graphemes'
 
 interface Props extends ActivityProps {
   gpcId: string
   knownGpcIds: string[]
   /** Called when the child has met the sound (so it is marked as introduced). */
   onIntroduced: () => void
+  /** Called when the child has written the sound with the stroke guide. */
+  onWritten: () => void
 }
 
 type Stage = 'intro' | 'trace' | 'find' | 'findInWord'
 
 /** Step 3: introduce a new grapheme-phoneme correspondence (see-hear-say-trace-find). */
-export function NewSound({ gpcId, knownGpcIds, onIntroduced, onResult, onDone }: Props) {
+export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult, onDone }: Props) {
   const gpc = GPC_BY_ID[gpcId]
   const [stage, setStage] = useState<Stage>('intro')
   const [traceIndex, setTraceIndex] = useState(0)
   const [findRound, setFindRound] = useState(0)
   const single = gpc.grapheme.length === 1
   const label = graphemeLabel(gpc.id, gpc.grapheme)
-  const traceTexts = single ? [gpc.grapheme, gpc.grapheme.toUpperCase()] : [label]
+  const texts = traceTexts(gpc)
   const isSplit = gpc.id.endsWith('_e')
 
   const introduceSpeech = async () => {
@@ -108,7 +111,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onResult, onDone }:
             onClick={() => {
               stopSpeaking()
               setStage('trace')
-              say('Now trace it with your finger. Say the sound while you trace!')
+              say('Watch how to write it. Then write it with your finger, and say the sound!')
             }}
             className="btn btn-primary"
           >
@@ -120,19 +123,21 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onResult, onDone }:
   }
 
   if (stage === 'trace') {
-    const txt = traceTexts[traceIndex]
+    const txt = texts[traceIndex]
     return (
       <div className="flex flex-1 flex-col items-center gap-3 px-4 pb-6">
-        <Mascot text={traceIndex === 0 ? `Trace it and say "${label}"` : 'Now the capital letter!'} mood="idle" size={80} />
+        <Mascot text={traceIndex === 0 ? `Watch, then write it and say "${label}"` : 'Now the capital letter!'} mood="idle" size={80} />
         <LetterTrace
           key={txt}
           text={txt}
+          onDemo={() => speakSound(gpcId)}
           onFirstStroke={() => speakSound(gpcId)}
-          onDone={(coverage) => {
-            onResult({ kind: 'trace', id: gpcId, correct: coverage >= 0.55, ms: 0 })
+          onDone={(clean) => {
+            onResult({ kind: 'trace', id: gpcId, correct: clean, ms: 0 })
             speakSound(gpcId)
-            if (traceIndex + 1 < traceTexts.length) setTraceIndex(traceIndex + 1)
+            if (traceIndex + 1 < texts.length) setTraceIndex(traceIndex + 1)
             else {
+              onWritten()
               setStage('find')
               say('Now find it!')
             }

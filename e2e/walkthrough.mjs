@@ -56,6 +56,9 @@ await shot('02-home')
 await page.click('text=Looks')
 await page.waitForSelector('text=Tap to wear', { timeout: 3000 }).catch(() => {})
 await shot('03-wardrobe')
+// A first visit offers the skin wheel: leave the spin for later.
+const wheel = page.locator('[aria-label="Skin wheel"]')
+if (await wheel.count()) await wheel.locator('button.underline').click()
 await page.click('[aria-label="Back"]')
 await page.click('text=ABC')
 await shot('04-alphabet')
@@ -77,25 +80,41 @@ for (let i = 0; i < 160; i++) {
     await page.click('text=Next ➜')
     continue
   }
-  // Tracing canvas: scribble over it
-  const canvas = page.locator('canvas')
-  if (await canvas.count()) {
-    const box = await canvas.boundingBox()
-    if (box) {
-      await shot(`06-${step++}-trace`)
-      for (let k = 0; k < 14; k++) {
-        const x = box.x + box.width * (0.2 + 0.6 * Math.random())
-        const y = box.y + box.height * (0.15 + 0.7 * Math.random())
-        await page.mouse.move(x, y)
-        await page.mouse.down()
-        for (let s = 0; s < 12; s++) await page.mouse.move(x + (Math.random() - 0.5) * 120, y + (Math.random() - 0.5) * 160)
-        await page.mouse.up()
+  // Guided writing: scribbling must not finish a letter; following each stroke from its dot does.
+  const pad = page.locator('svg[data-trace]')
+  if (await pad.count()) {
+    await page.waitForSelector('svg[data-trace="trace"]', { timeout: 15000 })
+    await shot(`06-${step++}-trace`)
+    const box = await pad.boundingBox()
+    await page.mouse.move(box.x + 10, box.y + 10)
+    await page.mouse.down()
+    for (let row = 0; row < 10; row++) await page.mouse.move(box.x + (row % 2 ? 10 : box.width - 10), box.y + 10 + row * 25, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(600)
+    if ((await pad.getAttribute('data-stroke')) !== '0' || (await pad.getAttribute('data-trace')) === 'done') throw new Error('Scribbling over the writing pad counted.')
+    for (let guard = 0; guard < 12; guard++) {
+      const state = await pad.getAttribute('data-trace').catch(() => null)
+      if (state === null || state === 'done') break
+      if (state !== 'trace') {
+        await page.waitForTimeout(300)
+        continue
       }
-      await page.waitForTimeout(300)
-      const done = page.locator('button:has-text("Done")')
-      if (await done.isEnabled().catch(() => false)) await done.click()
-      continue
+      // The active stroke's points (or the green dot of a tap) in screen pixels.
+      const pts = await pad.evaluate((svg) => {
+        const g = svg.querySelector('g[transform]')
+        const m = g.getScreenCTM()
+        const line = svg.querySelector('polyline[data-active]')
+        const raw = line ? [...line.points].map((p) => [p.x, p.y]) : [[Number(svg.querySelector('[data-start] circle').getAttribute('cx')), Number(svg.querySelector('[data-start] circle').getAttribute('cy'))]]
+        return raw.map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f])
+      })
+      await page.mouse.move(pts[0][0], pts[0][1])
+      await page.mouse.down()
+      for (const [x, y] of pts.slice(1)) await page.mouse.move(x, y)
+      await page.mouse.up()
+      await page.waitForTimeout(150)
     }
+    await page.waitForTimeout(1200)
+    continue
   }
   if (await page.locator('text=I read it!').count()) {
     await shot(`06-${step++}-${title.replace(/\s/g, '_')}`)
@@ -119,7 +138,8 @@ for (let i = 0; i < 160; i++) {
   const opts = page.locator('.grid button.tile')
   if (await opts.count()) {
     await shot(`06-${step++}-${title.replace(/\s/g, '_')}`)
-    await opts.first().click()
+    // The quiz may move on between counting the tiles and clicking one.
+    await opts.first().click({ timeout: 3000 }).catch(() => {})
     await page.waitForTimeout(600)
     // if the correction flow is active, click the glowing correct answer
     const glow = page.locator('.grid button.animate-glow')

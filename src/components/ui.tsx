@@ -132,8 +132,4 @@ export function GraphemeTiles({
   )
 }
 
-/** Display form of a grapheme id for a split digraph ("a_e" -> "a‿e"). */
-export function graphemeLabel(id: string, grapheme: string): string {
-  if (id.endsWith('_e')) return `${id[0]}_e`
-  return grapheme
-}
+export { graphemeLabel } from '../content/graphemes'

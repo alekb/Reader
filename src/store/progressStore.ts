@@ -5,7 +5,7 @@ import { PAINT_BY_ID, PART_BY_ID, levelFor } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { pickSticker } from '../content/stickers'
 import type { ActivityResult, ChildRecord, Progress, SessionLog } from '../engine/types'
-import { applyResult, createProgress, introduce, migrateProgress, xpFor } from '../engine/progress'
+import { applyResult, createProgress, introduce, markWritten, migrateProgress, xpFor } from '../engine/progress'
 import { advanceGroups, newlyUnlockedIds } from '../engine/curriculum'
 import { nextSpin, wheelSkins } from '../engine/spins'
 import { bumpStreak, dayKey } from '../engine/scheduler'
@@ -68,6 +68,8 @@ interface ProgressState {
   startSession: (group: number) => void
   recordResult: (r: ActivityResult, stepKind: string) => void
   introduceItem: (kind: 'gpc' | 'tricky', id: string) => void
+  /** The child wrote this sound with the stroke guide. */
+  markWritten: (gpcId: string) => void
   endSession: (completed: boolean) => SessionSummary | null
   /** Wear a part (null = take the slot off). Only unlocked parts can be worn. */
   equip: (slot: Slot, partId: string | null) => void
@@ -189,6 +191,13 @@ export const useProgress = create<ProgressState>()(
           a = kind === 'gpc' ? { ...a, newGpcs: [...a.newGpcs, id] } : { ...a, newTricky: [...a.newTricky, id] }
         }
         set({ progress: next, active: a, dirty: get().dirty + 1 })
+      },
+
+      markWritten: (gpcId) => {
+        const { progress } = get()
+        if (!progress) return
+        const next = markWritten(progress, gpcId, Date.now())
+        if (next !== progress) set({ progress: next, dirty: get().dirty + 1 })
       },
 
       endSession: (completed) => {
@@ -360,17 +369,21 @@ export const useProgress = create<ProgressState>()(
         const st = persisted as { progress?: unknown; sessions?: SessionLog[]; others?: Record<string, ChildRecord>; lastSummary?: SessionSummary | null }
         return { ...st, progress: migrateProgress(st.progress), others: st.others ?? {}, lastSummary: null } as unknown as ProgressState
       },
-      onRehydrateStorage: () => (state) => {
-        if (!state) return
-        // Always run the migration: it is cheap and back-fills new default unlocks and fields.
-        const progress = state.progress ? migrateProgress(state.progress) : null
+      // Always run the migration, also for saves already at this version: it is cheap and
+      // back-fills new default unlocks and fields. (It runs here rather than after hydration,
+      // which happens while the store is still being created.)
+      merge: (persisted, current) => {
+        const st = (persisted ?? {}) as Partial<ProgressState>
+        const progress = st.progress ? migrateProgress(st.progress) : null
         const others: Record<string, ChildRecord> = {}
-        for (const c of Object.values(state.others ?? {})) {
+        for (const c of Object.values(st.others ?? {})) {
           const p = migrateProgress(c.progress)
           if (p) others[p.id] = { progress: p, sessions: c.sessions ?? [] }
         }
-        useProgress.setState({ progress, others })
-        if (progress) applyAudioSettings(progress)
+        return { ...current, ...st, progress, others }
+      },
+      onRehydrateStorage: () => (state) => {
+        if (state?.progress) applyAudioSettings(state.progress)
       },
     },
   ),

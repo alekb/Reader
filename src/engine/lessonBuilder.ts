@@ -6,6 +6,7 @@
  *   7 build/spell          8 close
  */
 import { GPC_BY_ID, GROUPS, groupOf } from '../content/gpcs'
+import { graphemeLabel } from '../content/graphemes'
 import { decodableWords, WORDS } from '../content/words'
 import type { DecodableWord } from '../content/words'
 import { TRICKY_BY_WORD, trickyWordsThroughGroup } from '../content/trickyWords'
@@ -23,6 +24,8 @@ export type Step =
   | { kind: 'speedSounds'; items: ReviewItem[] }
   | { kind: 'oralBlend'; words: DecodableWord[] }
   | { kind: 'newSound'; gpcId: string }
+  /** Write a sound met before the stroke guide existed, with the guide. */
+  | { kind: 'writeAgain'; gpcId: string }
   | { kind: 'blend'; words: DecodableWord[]; focusGpcId?: string }
   | { kind: 'trickyIntro'; word: TrickyWord }
   | { kind: 'sentences'; sentences: Sentence[] }
@@ -72,6 +75,29 @@ export interface BuildOptions {
   light?: boolean
   /** Never introduce new material (e.g. the review sweep went badly). */
   forceNoNew?: boolean
+}
+
+/**
+ * Sounds the child met but has not written with the stroke guide, oldest first: up to
+ * `max`, one per spelling, leaving out the spellings this lesson introduces.
+ */
+export function soundsToWriteAgain(p: Progress, exclude: string[], max: number): string[] {
+  const written = new Set(p.writtenGpcs)
+  const out: string[] = []
+  const labelOf = (id: string) => graphemeLabel(id, GPC_BY_ID[id].grapheme)
+  // Today's new sounds are written in their own lesson, and so is anything spelled the same.
+  const labels = new Set(exclude.filter((id) => GPC_BY_ID[id]).map(labelOf))
+  const ids = Object.keys(p.gpcs)
+    .filter((id) => GPC_BY_ID[id] && !written.has(id))
+    .sort((a, b) => p.gpcs[a].introduced - p.gpcs[b].introduced)
+  for (const id of ids) {
+    const label = labelOf(id)
+    if (labels.has(label)) continue
+    labels.add(label)
+    out.push(id)
+    if (out.length >= max) break
+  }
+  return out
 }
 
 export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
@@ -130,6 +156,9 @@ export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
   }
 
   for (const id of newGpcIds) steps.push({ kind: 'newSound', gpcId: id })
+
+  // ---- 3b. Write again: sounds met before the stroke guide, oldest first ----
+  for (const id of soundsToWriteAgain(p, newGpcIds, newGpcIds.length || light ? 1 : 2)) steps.push({ kind: 'writeAgain', gpcId: id })
 
   // ---- 4. Blend words ----
   if (pool.length >= 2) {

@@ -56,6 +56,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
     sessionsCompleted: Math.max(local.sessionsCompleted, remote.sessionsCompleted),
     unlockedParts: [...new Set([...local.unlockedParts, ...remote.unlockedParts])],
     spinsUsed: [...new Set([...local.spinsUsed, ...remote.spinsUsed])],
+    writtenGpcs: [...new Set([...local.writtenGpcs, ...remote.writtenGpcs])],
     stickers: [...new Set([...local.stickers, ...remote.stickers])],
     lastEggDay: local.lastEggDay > remote.lastEggDay ? local.lastEggDay : remote.lastEggDay,
     streak,

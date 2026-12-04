@@ -7,6 +7,7 @@ import { OralBlend } from '../components/activities/OralBlend'
 import { Sentences } from '../components/activities/Sentences'
 import { SpeedSounds } from '../components/activities/SpeedSounds'
 import { TrickyIntro } from '../components/activities/TrickyIntro'
+import { WriteAgain } from '../components/activities/WriteAgain'
 import { FloatingStars, Screen, TopBar } from '../components/ui'
 import { buildLesson } from '../engine/lessonBuilder'
 import type { Lesson as LessonPlan, Step } from '../engine/lessonBuilder'
@@ -22,6 +23,7 @@ const STEP_TITLES: Record<Step['kind'], string> = {
   speedSounds: 'Speed sounds',
   oralBlend: 'Robot talk',
   newSound: 'New sound',
+  writeAgain: 'Writing',
   blend: 'Read words',
   trickyIntro: 'Heart word',
   sentences: 'Read sentences',
@@ -36,6 +38,7 @@ export function Lesson() {
   const startSession = useProgress((s) => s.startSession)
   const recordResult = useProgress((s) => s.recordResult)
   const introduceItem = useProgress((s) => s.introduceItem)
+  const markWritten = useProgress((s) => s.markWritten)
   const endSession = useProgress((s) => s.endSession)
   const [lesson, setLesson] = useState<LessonPlan | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
@@ -130,10 +133,13 @@ export function Lesson() {
             gpcId={step.gpcId}
             knownGpcIds={knownGpcIds}
             onIntroduced={() => introduceItem('gpc', step.gpcId)}
+            onWritten={() => markWritten(step.gpcId)}
             onResult={onResult}
             onDone={nextStep}
           />
         )
+      case 'writeAgain':
+        return <WriteAgain key={stepIndex} gpcId={step.gpcId} onWritten={() => markWritten(step.gpcId)} onResult={onResult} onDone={nextStep} />
       case 'blend':
         return <BlendWords key={stepIndex} words={step.words} knownGpcIds={[...knownGpcIds, ...lesson.newGpcIds]} onResult={onResult} onDone={nextStep} />
       case 'trickyIntro':

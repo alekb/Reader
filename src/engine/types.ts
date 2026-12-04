@@ -37,6 +37,11 @@ export interface Progress {
   unlockedParts: string[]
   /** Skin-wheel spins already used, by id (see engine/spins.ts). */
   spinsUsed: string[]
+  /**
+   * Sounds the child has written with the stroke-by-stroke guide, by GPC id. Sounds met
+   * before the guide existed are missing, so lessons bring them back to write again.
+   */
+  writtenGpcs: string[]
   /** Sticker ids collected from the daily surprise egg. */
   stickers: string[]
   /** Day key of the last hatched egg (one per day). */

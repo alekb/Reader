@@ -1,6 +1,7 @@
 import type { CharacterBase } from '../content/characters'
 import { colorTierIds, defaultLook, defaultPartIds, PART_BY_ID } from '../content/parts'
 import type { ActivityResult, Progress } from './types'
+import { GPCS, GPC_BY_ID } from '../content/gpcs'
 import { applyAnswer, newItem } from './scheduler'
 
 export const DEFAULT_SETTINGS: Progress['settings'] = { sfx: true, voiceRate: 0.9, voice: 'male', changedAt: 0 }
@@ -15,12 +16,13 @@ export function newChildId(): string {
 /** Fill in fields added after the progress was saved. */
 function backfill(p: Progress): Progress {
   const s = p.settings as Partial<Progress['settings']> | undefined
-  if (s && s.voice && typeof s.changedAt === 'number' && typeof p.id === 'string' && p.id && Array.isArray(p.spinsUsed)) return p
+  if (s && s.voice && typeof s.changedAt === 'number' && typeof p.id === 'string' && p.id && Array.isArray(p.spinsUsed) && Array.isArray(p.writtenGpcs)) return p
   return {
     ...p,
     id: typeof p.id === 'string' && p.id ? p.id : LEGACY_CHILD_ID,
     settings: { ...DEFAULT_SETTINGS, ...s },
     spinsUsed: Array.isArray(p.spinsUsed) ? p.spinsUsed : [],
+    writtenGpcs: Array.isArray(p.writtenGpcs) ? p.writtenGpcs : [],
   }
 }
 
@@ -33,6 +35,7 @@ export function createProgress(childName: string, character: CharacterBase, now:
     look: defaultLook(character),
     unlockedParts: defaultPartIds(),
     spinsUsed: [],
+    writtenGpcs: [],
     stickers: [],
     lastEggDay: '',
     xp: 0,
@@ -91,6 +94,17 @@ export function applyResult(p: Progress, r: ActivityResult, now: number): Progre
   }
   next.updatedAt = now
   return next
+}
+
+/**
+ * Record that the child wrote a sound with the stroke guide. Sounds spelled the same
+ * (the two "oo"s) are written the same way, so they count too.
+ */
+export function markWritten(p: Progress, gpcId: string, now: number): Progress {
+  const grapheme = GPC_BY_ID[gpcId]?.grapheme
+  const ids = grapheme ? GPCS.filter((g) => g.grapheme === grapheme).map((g) => g.id) : [gpcId]
+  const writtenGpcs = [...new Set([...p.writtenGpcs, ...ids])]
+  return writtenGpcs.length === p.writtenGpcs.length ? p : { ...p, writtenGpcs, updatedAt: now }
 }
 
 /** Mark a GPC or tricky word as introduced (box 0, due now) without answering. */
