@@ -112,6 +112,7 @@ export function Home() {
       >
         ▶ Play <span className="text-base">{island.title}</span>
       </button>
+      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/learn')}>📖 Learning worlds · Books & practice</button>
       <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/haven')}>🏡 My island · Pets & decorations</button>
       <div className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-2 text-sm font-bold text-ink/60">
         <span>

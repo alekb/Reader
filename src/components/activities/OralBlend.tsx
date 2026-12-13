@@ -58,7 +58,7 @@ export function OralBlend({ words, onResult, onDone }: Props) {
         correction={question.correction}
         instruction="Tap the picture"
         columns={3}
-        onAnswer={(correct, ms) => onResult({ kind: 'oral', id: word.word, correct, ms, group: word.group })}
+        onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints,kind: 'oral', id: word.word, correct, ms, group: word.group })}
         onDone={() => (index + 1 >= words.length ? onDone() : setIndex(index + 1))}
       />
       <div className="text-center text-sm font-bold text-ink/40">

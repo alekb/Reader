@@ -1,3 +1,4 @@
+import {empty,track,hintFor,type Tutor} from '../tutor/learning'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { CharacterBase } from '../content/characters'
@@ -78,6 +79,8 @@ interface ProgressState {
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
   decorate: (patch:Partial<NonNullable<Progress['haven']>>)=>void
+  study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
+  tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
   collectTreasure: (id: number) => boolean
   hatchEgg: () => string | null
   /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
@@ -167,7 +170,7 @@ export const useProgress = create<ProgressState>()(
         const { progress, active } = get()
         if (!progress) return
         const now = Date.now()
-        const next = applyResult(progress, r, now)
+        const next = track(applyResult(progress,r,now),r.nonsense?'transfer':r.kind,r.id,r.correct,r.hints,r.ms,hintFor(r.id,r.picked??''),now)
         let a = active
         if (a) {
           const step = a.steps[stepKind] ?? { attempts: 0, correct: 0 }
@@ -281,6 +284,17 @@ export const useProgress = create<ProgressState>()(
         if(!p)return
         const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
         set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
+      },
+      study: (...args)=>{
+        const p=get().progress
+        if(p)set({progress:track(p,...args),dirty:get().dirty+1})
+      },
+      tutorUpdate:(patch,placed=[])=>{
+        let p=get().progress
+        if(!p)return
+        const now=Date.now()
+        for(const id of placed)if(!p.gpcs[id])p=introduce(p,'gpc',id,now)
+        set({progress:{...p,tutor:{...(p.tutor??empty),...patch,changed:now},updatedAt:now},dirty:get().dirty+1})
       },
       collectTreasure: (id) => {
         const p = get().progress

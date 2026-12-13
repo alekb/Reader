@@ -248,3 +248,23 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 .tier-2 .loot-gem:after,.tier-1 .loot-gem:after {content:'';position:absolute;inset:15px 25%;border:4px dashed white;border-radius:50%;box-shadow:0 0 22px var(--burst);animation:rays 4s linear infinite}
 @media(prefers-reduced-motion:reduce){.loot-gem,.loot-gem i,.loot-gem:after{animation:none!important}}
 .loot-gem, .loot-gem * { pointer-events: none; }
+
+.tutor,.report {font-size:17px;font-weight:650;line-height:1.45}
+.tutor {text-align:center}
+.tutor h2,.report h2 {font-size:25px;font-weight:900;color:#5525ab}
+.tutor .tile,.report .tile {min-height:48px;padding:12px;font-weight:800}
+.tutor [aria-pressed=true] {background:#5923b0;color:white}
+.tutor :disabled {opacity:.48}
+.tutor small {font-size:14px}
+.book-page {background:#fffef8; padding:20px 10px;box-shadow:inset 7px 0 #dfdbfc,0 5px #c5b8ed;border-radius:8px 26px 26px 8px;animation:arrive .4s ease-out}
+.book-page button {font-size:clamp(25px,6vw,34px);margin:4px 5px;min-height:48px}
+.report p {margin:12px 0}
+.report h3{font-weight:900}
+@media print {
+ .quest-screen:has(>.report)>:not(.report){display:none!important}
+ body:has(.report) * {visibility:hidden}
+ body .report, body .report * {visibility:visible}
+ .report {position:absolute;left:0;right:0;top:0;font-size:11pt}
+ .report .no-print {display:none}
+ .report div {break-inside:avoid}
+}

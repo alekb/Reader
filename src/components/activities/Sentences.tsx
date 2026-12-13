@@ -134,7 +134,7 @@ export function Sentences({ sentences, onResult, onDone }: Props) {
           await say('Your turn!')
         }}
         instruction="Tap the picture"
-        onAnswer={(correct, ms) => onResult({ kind: 'sentence', id: sentence.text, correct, ms, group: sentence.group })}
+        onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints,kind: 'sentence', id: sentence.text, correct, ms, group: sentence.group })}
         onDone={next}
       >
         <div className="font-letter rounded-2xl bg-white px-3 py-3 text-center text-3xl font-bold shadow">{sentence.text}</div>

@@ -3,6 +3,7 @@
  * unless the emulators are running:
  *   npx firebase-tools emulators:exec --only auth,firestore --project demo-reader "npx vitest run src/firebase/sync.emulator.test.ts"
  */
+import { track } from '../tutor/learning'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { deleteApp, initializeApp } from 'firebase/app'
 import type { FirebaseApp } from 'firebase/app'
@@ -109,6 +110,17 @@ describe.skipIf(!host || !authHost)('cloud sync with several children (emulator)
     await expect(setDoc(doc(a.db, 'users', a.uid, 'children', 'kid3'), { progress: {}, junk: 1 })).rejects.toMatchObject({ code: 'permission-denied' })
     await expect(setDoc(doc(a.db, 'users', a.uid, 'meta', 'removed'), { ids: 'kid3' })).rejects.toMatchObject({ code: 'permission-denied' })
     await expect(getDoc(doc(b.db, 'users', a.uid, 'meta', 'removed'))).rejects.toMatchObject({ code: 'permission-denied' })
+  })
+
+  it('retains both devices’ tutor attempts when one uploads twice', async () => {
+    const original = child('Sam', 'tutor')
+    const first = { ...original, progress: track(original.progress, 'spelling', 'tap', true) }
+    const second = { ...original, progress: track(original.progress, 'word', 'ship', false) }
+    await pushChild(a.db, a.uid, first)
+    await pushChild(a.db, a.uid, second)
+    await pushChild(a.db, a.uid, first)
+    const synced = (await fetchRemote(a.db, a.uid)).children.tutor.progress?.tutor
+    expect(synced?.events.map((e) => e.item).sort()).toEqual(['ship', 'tap'])
   })
 
   it('deleting the account removes every child', async () => {

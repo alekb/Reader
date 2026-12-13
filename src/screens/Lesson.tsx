@@ -48,6 +48,8 @@ export function Lesson() {
   const [starTrigger, setStarTrigger] = useState(0)
   const [starAmount, setStarAmount] = useState(0)
   const [confirmExit, setConfirmExit] = useState(false)
+  const fatigue=useRef(0)
+  const began=useRef(0)
   const startedRef = useRef(false)
   const speedRef = useRef({ attempts: 0, correct: 0 })
   // Snapshot the known-GPC list at session start so distractor pools are stable.
@@ -61,6 +63,7 @@ export function Lesson() {
     }
     if (startedRef.current) return
     startedRef.current = true
+    began.current=Date.now()
     warmUp()
     const plan = buildLesson(progress, { now: Date.now() })
     setLesson(plan)
@@ -80,6 +83,7 @@ export function Lesson() {
   const total = lesson.steps.length
 
   const onResult = (r: ActivityResult) => {
+    fatigue.current=r.correct?0:fatigue.current+1
     recordResult(r, step.kind)
     setQuest((q) => ({ step: stepIndex, wins: q.step === stepIndex ? q.wins : 0, last: r.id }))
     if (step.kind === 'speedSounds') {
@@ -94,6 +98,11 @@ export function Lesson() {
 
   const nextStep = () => {
     stopSpeaking()
+    if(fatigue.current>=3 || Date.now()-began.current>=(progress.tutor?.goal??12)*60000){
+      endSession(true)
+      nav('/done',{replace:true})
+      return
+    }
     // Adaptive rule: if the review sweep was below 85%, drop today's new material.
     if (step.kind === 'speedSounds' && lesson.newGpcIds.length) {
       const { attempts, correct } = speedRef.current

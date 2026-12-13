@@ -166,7 +166,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
             await say('Your turn!')
           }}
           instruction="Tap the new sound"
-          onAnswer={(correct, ms) => onResult({ kind: 'gpc', id: gpcId, correct, ms, scheduled: false })}
+          onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints,kind: 'gpc', id: gpcId, correct, ms, scheduled: false })}
           onDone={() => {
             if (findRound === 0) setFindRound(1)
             else if (wordQuestion) {
@@ -201,7 +201,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
             await say('in it. Your turn!')
           }}
           instruction="Tap the word"
-          onAnswer={(correct, ms) => onResult({ kind: 'gpc', id: gpcId, correct, ms, scheduled: false })}
+          onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints,kind: 'gpc', id: gpcId, correct, ms, scheduled: false })}
           onDone={onDone}
         />
       </div>

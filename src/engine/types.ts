@@ -44,6 +44,7 @@ export interface Progress {
   writtenGpcs: string[]
   /** Sticker ids collected from the daily surprise egg. */
   haven?: {roof:number; trees:number; pet:number; hatched?:number[]; changedAt?:number}
+  tutor?: import('../tutor/learning').Tutor
   treasures: number[]
   stickers: string[]
   /** Day key of the last hatched egg (one per day). */
@@ -96,6 +97,8 @@ export interface SessionLog {
 export type ResultKind = 'gpc' | 'tricky' | 'word' | 'sentence' | 'build' | 'oral' | 'trace' | 'letterName'
 
 export interface ActivityResult {
+  hints?: number
+  picked?: string
   kind: ResultKind
   /** GPC id, tricky word, or word text. */
   id: string

@@ -1,3 +1,4 @@
+import {hintFor} from '../../tutor/learning'
 import {useContext} from 'react'
 import {AdvanceQuest} from '../advanceQuest'
 import { useEffect, useRef, useState } from 'react'
@@ -21,7 +22,7 @@ interface Props {
    * Called once with the first attempt. The quiz then runs the model → lead →
    * test script on a wrong answer before calling onDone.
    */
-  onAnswer: (correct: boolean, ms: number) => void
+  onAnswer: (correct: boolean, ms: number, picked:string,hints:number) => void
   onDone: () => void
   /** Speech for the correction: "That one says /sh/. Say it with me: /sh/." */
   correction: () => Promise<void>
@@ -41,12 +42,14 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
   const [phase, setPhase] = useState<'asking' | 'correct' | 'wrong' | 'retry' | 'done'>('asking')
   const [picked, setPicked] = useState<string | null>(null)
   const startRef = useRef<number>(Date.now())
+  const hints=useRef(0)
   const answeredRef = useRef(false)
   const doneRef = useRef(false)
 
   useEffect(() => {
     setPhase('asking')
     setPicked(null)
+    hints.current=0
     answeredRef.current = false
     doneRef.current = false
     startRef.current = Date.now()
@@ -93,7 +96,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
       setPhase('correct')
       if (!answeredRef.current) {
         answeredRef.current = true
-        onAnswer(true, ms)
+        onAnswer(true, ms,id,hints.current)
       }
       finish()
     } else {
@@ -101,7 +104,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
       setPhase('wrong')
       if (!answeredRef.current) {
         answeredRef.current = true
-        onAnswer(false, ms)
+        onAnswer(false, ms,id,hints.current)
       }
       stopSpeaking()
       correction().then(() => setPhase('retry'))
@@ -112,6 +115,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
   return (
     <div className="flex flex-1 flex-col gap-4 px-4">
       {instruction && <div className="text-center text-xl font-extrabold text-ink/70">{phase === 'retry' ? 'Your turn! Tap it.' : instruction}</div>}
+      {picked&&phase==='wrong'&&<p className="text-center font-bold" role="status">{hintFor(correctId,picked)}</p>}
       {children}
       <div className={`grid ${cols} gap-3`}>
         {options.map((o) => {
@@ -133,7 +137,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
           )
         })}
       </div>
-      <button onClick={() => prompt()} className="btn btn-secondary mx-auto mt-2 text-lg" aria-label="Hear again">
+      <button onClick={() => {hints.current++;prompt()}} className="btn btn-secondary mx-auto mt-2 text-lg" aria-label="Hear again">
         🔊 Again
       </button>
     </div>

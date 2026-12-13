@@ -1,3 +1,4 @@
+import {Tutor} from './tutor/Tutor'
 import {Haven} from './components/Haven'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useProgress } from './store/progressStore'
@@ -32,6 +33,7 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<Home />} />
+            <Route path="/learn/:area?" element={<Tutor />} />
             <Route path="/haven" element={<Haven />} />
             <Route path="/play" element={<Lesson />} />
             <Route path="/done" element={<SessionComplete />} />

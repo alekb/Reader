@@ -66,6 +66,13 @@ export function Onboarding() {
       >
         Start the adventure ➜
       </button>
+      <button disabled={!base} className="tile w-full p-3 font-bold" onClick={()=>{
+        if(!base)return
+        setup(name,base)
+        markPicked()
+        warmUp()
+        nav('/learn/placement',{replace:true})
+      }}>🧭 Find your starting island · optional</button>
       {otherCount > 0 && (
         <button onClick={() => nav('/who')} className="text-center text-sm font-bold text-grape underline">
           Back to the other children

@@ -111,7 +111,7 @@ export function TrickyIntro({ word, onIntroduced, onResult, onDone }: Props) {
           await say('Your turn!')
         }}
         instruction="Tap the word you hear"
-        onAnswer={(correct, ms) => onResult({ kind: 'tricky', id: word.word, correct, ms, scheduled: false })}
+        onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints,kind: 'tricky', id: word.word, correct, ms, scheduled: false })}
         onDone={() => (round === 0 ? setRound(1) : onDone())}
       />
     </div>

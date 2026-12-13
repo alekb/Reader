@@ -1,0 +1,17 @@
+export const train = [
+  ['cat', 'c a t'],
+  ['ship', 'sh i p'],
+  ['fish', 'f i sh'],
+  ['rain', 'r ai n'],
+  ['light', 'l igh t'],
+  ['duck', 'd u ck'],
+  ['tree', 't r ee'],
+  ['star', 's t ar'],
+  ['frog', 'f r o g'],
+  ['stop', 's t o p'],
+  ['at', 'a t'],
+  ['moon', 'm oo_long n'],
+  ['sheep', 'sh ee p'],
+  ['chair', 'ch air'],
+  ['crab', 'c r a b'],
+]
