@@ -206,7 +206,10 @@ export function unlockDescription(u: Unlock): string {
 
 // ---------------------------------------------------------------- levels
 /** The buddy's look grows up to this level; later levels bring a new title. */
-export const BUDDY_MAX_LEVEL = 5
+export const BUDDY_MAX_LEVEL = 30
+export function evolution(level:number){
+  return level>=30?'Legendary':level>=20?'Champion':level>=10?'Adventurer':level>=5?'Young explorer':'Baby companion'
+}
 const LEVEL_NAMES = ['Hatchling', 'Sparky', 'Grown', 'Charged', 'Legendary', 'Super', 'Mega', 'Ultra', 'Cosmic', 'Galactic']
 
 /** Stars from level n-1 to level n: 100, 150, 200 … growing gently, then 400 a level for ever. */

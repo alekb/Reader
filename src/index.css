@@ -229,3 +229,22 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 @keyframes land { from { transform: translateY(-25%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .star-reward { animation: none; } }
 .island-count, .island-fallback { pointer-events: none; }
+.adventure { background: #333072; border-radius: 18px; color:white; padding:6px 16px; margin: 4px 12px; font-size:14px; }
+.trail { display:flex; height:28px; align-items:center; position:relative; background:linear-gradient(transparent 65%,#4ba8dc80 66%); border-radius:10px; }
+.trail i { flex:1; text-align:center; font-style:normal; font-size:19px; overflow:hidden; }
+.trail b { position:absolute; transition:left .45s; font-size:20px; }
+.bridge-gap,.bridge-built { height:9px; margin:10px 1px 0; border-radius:3px; background:#245298; }
+.bridge-built { background:#ffcf70; box-shadow:0 3px #af581d; }
+.seascape.sunset {background:linear-gradient(#c87bc8,#ffcc7b 42%,#78dbef);}
+.seascape.night {background:linear-gradient(#141446,#514498 45%,#5f80ac);}
+.night > canvas {filter:brightness(.74) saturate(1.25);}
+.zoom-map,.secret {position:absolute;right:4%;top:4%;width:44px;height:44px;border-radius:50%;background:white;color:#482487;font-size:20px;font-weight:900}
+.secret {top:auto;bottom:0;left:11%;background:none;color:#fff5af;font-size:28px;text-shadow:0 2px 5px #27215b;}
+.loot { margin:auto; width:min(88vw,375px);border-radius:32px;text-align:center;padding:30px 12px;color:white;font-weight:900; background:radial-gradient(circle,var(--burst),#29215a 76%); overflow:hidden; }
+.loot::backdrop {background:#141037b8;backdrop-filter:blur(5px)}
+.tier-0{--burst:#b4c4d9}.tier-1{--burst:#009dff}.tier-2{--burst:#b042ff}.tier-3{--burst:#ffb300}.tier-4{--burst:#ff5199;background:conic-gradient(#9e2461,#af6212,#175f67,#4b3ca8,#9e2461)}
+.loot-gem{position:relative;font-size:90px;line-height:190px;animation:prize-in .8s ease-out;filter:drop-shadow(0 0 16px var(--burst))}
+.loot-gem i{position:absolute;inset:0;font-size:20px;line-height:1;animation:rays 4s linear infinite}
+.tier-2 .loot-gem:after,.tier-1 .loot-gem:after {content:'';position:absolute;inset:15px 25%;border:4px dashed white;border-radius:50%;box-shadow:0 0 22px var(--burst);animation:rays 4s linear infinite}
+@media(prefers-reduced-motion:reduce){.loot-gem,.loot-gem i,.loot-gem:after{animation:none!important}}
+.loot-gem, .loot-gem * { pointer-events: none; }

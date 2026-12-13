@@ -54,7 +54,7 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
       mat = new T.MeshPhongMaterial({
         color: multi ? 'white' : c,
         vertexColors: multi,
-        shininess: 42,
+        shininess: skin === 'knight' || base === 'robot' ? 94 : base === 'monster' ? 9 : 42,
         specular: c === ink ? 0x242038 : 0x48434e,
       })
       materials.set(c, mat)
@@ -77,8 +77,12 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
     croc = base === 'croc',
     monkey = base === 'monkey'
   const snout = dragon || croc
+  const horns: T.Mesh[] = [],
+    boots: T.Mesh[] = []
   const eyes: T.Mesh[] = []
   const lids: T.Mesh[] = []
+  const hands: T.Mesh[] = [],
+    wings: T.Mesh[] = []
   const arms: T.Mesh[] = []
   const cloth = paint(look.outfitPaint, outfit === 'medal' ? gold : outfit === 'wings' ? '#85efff' : red)
   const cap = paint(
@@ -100,16 +104,16 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
   if (snout || monkey) part(accent, 0, 1, 39, croc ? 45 : 31, 18, snout ? 24 : 10)
   if (skin === 'ninja' || skin === 'hero') part(skin === 'hero' ? red : ink, 0, 24, 40, 46, 18, 10, box)
   for (const s of [-1, 1]) {
-    part(skin ? suit : body, s * 22, -76, 8, 19, 13, 23)
+    boots.push(part(skin ? suit : body, s * 22, -76, 8, 19, 13, 23))
     if (level >= 4) part(gold, s * 42, -29, 5, 15, 10, 15)
     arms.push(part(suit, s * 41, -36, 0, 12, 23, 13, sphere, s * 0.45))
-    part(accent, s * 49, -51, 4, 12)
+    hands.push(part(accent, s * 49, -51, 4, 12))
     if (monkey || robot || face === 'headphones') {
       part(face === 'headphones' ? ink : body, s * 55, 20, 0, 16, monkey ? 21 : 16, 16)
       part(face === 'headphones' ? gold : accent, s * 57, 20, 10, 11, 13, 8)
     }
     if (monkey) part(accent, s * 18, 22, 32, 23, 26, 12)
-    if (dragon || base === 'monster') part(gold, s * 36, 58, 0, 12, 19, 12, cone, -s * 0.45)
+    if (dragon || base === 'monster') horns.push(part(gold, s * 36, 58, 0, 12, 19, 12, cone, -s * 0.45))
     if (croc) part(body, s * 22, 48, 5, 22, 22, 24)
     if (snout) {
       part(ink, s * 12, 6, 59, 3, 4, 4)
@@ -117,7 +121,9 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
     }
     if (dragon || outfit === 'wings') {
       for (let j = 0; j < 3; j++)
-        part(outfit === 'wings' ? cloth : accent, s * (64 - j * 3), -15 - j * 11, -18, 12, 34 - j * 4, 7, sphere, -s * (0.8 + j * 0.36))
+        wings.push(
+          part(outfit === 'wings' ? cloth : accent, s * (64 - j * 3), -15 - j * 11, -18, 12, 34 - j * 4, 7, sphere, -s * (0.8 + j * 0.36)),
+        )
     }
     const z = skin === 'hero' || skin === 'ninja' ? 51 : robot ? 49 : 44
     const x = s * 20
@@ -214,5 +220,161 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
         0.4,
       )
     }
-  return { root, eyes, lids, arms, mouth, dispose: () => materials.forEach((m) => m.dispose()) }
+  // Rigid pieces are parented to bones so hands, props and sleeves move together.
+  function joint(x: number, y: number, z: number, ...pieces: T.Object3D[]) {
+    const bone = new T.Bone()
+    root.add(bone)
+    bone.position.set(x, y, z)
+    for (const piece of pieces) bone.attach(piece)
+    return bone
+  }
+  const stage = [5, 10, 20, 30].filter((n) => level >= n).length
+  const shoulders = arms.map((a, i) => joint(i ? 34 : -34, -23, 0, a, hands[i]))
+  const tail = joint(0, -55, -24)
+  if (monkey || dragon || croc || skin === 'dino') {
+    for (let i = 0; i < 10; i++) {
+      const angle = i * 0.43
+      const x = monkey ? i * 6 + Math.sin(angle) * 14 : i * 6
+      const y = monkey ? -54 + 16 * (1 - Math.cos(angle)) : -55 + i * i * 0.36
+      tail.attach(part(skin === 'dino' ? suit : body, x, y, -31 - i * 3, 12 - i * 0.72))
+      if (!monkey && i % 2 === 0) tail.attach(part(gold, x, y + 10, -31 - i * 3, 5, 8, 5, cone))
+    }
+  }
+  const moving: T.Bone[] = []
+  const effects: T.Mesh[] = []
+  for (const s of [-1, 1]) {
+    if (robot) {
+      part(ink, s * 22, -84, 8, 16, 5, 19, box)
+      part(aqua, s * 22, -88, 8, 12, 3, 14)
+      part(ink, s * 38, -24, 0, 10)
+    }
+    if (base === 'monster') {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.32
+        part(body, s * 49 * Math.sin(a), 20 + 41 * Math.cos(a), 4, 12, 12, 18)
+      }
+    }
+    if (croc) for (let j = 0; j < 4; j++) part(accent, s * (39 + j * 2), -27 - j * 6, 12, 5, 4, 4)
+    if (monkey) moving.push(joint(s * 21, 43, 39, part(ink, s * 21, 43, 39, 10, 2, 3, sphere, -s * 0.14)))
+    if (skin === 'knight' || skin === 'viking') {
+      part(skin === 'knight' ? '#b5d3ff' : '#dbac77', s * 40, -27, 8, 18, 13, 19)
+      part(gold, s * 41, -27, 26, 5)
+      if (skin === 'viking') for (let i = 0; i < 6; i++) part(i % 2 ? gold : '#a94b17', s * (44 + (i % 2) * 4), 20 - i * 9, 35, 6, 7, 6)
+    }
+    if (skin === 'astro') {
+      part(snow, s * 30, -39, -29, 13, 33, 16, box)
+      part(aqua, s * 39, -42, -22, 6, 19, 7, box)
+    }
+    if (skin === 'racer') for (let i = 0; i < 5; i++) part(i % 2 ? ink : snow, s * 25, -28 - i * 8, 24, 4, 4, 4, box)
+    if (skin === 'pirate') for (let i = 0; i < 3; i++) part(gold, s * 18, -32 - i * 11, 29, 3)
+    if (skin === 'vampire') part('#680f4e', s * 47, -16, -12, 21, 49, 8, cone, -s * 0.5)
+    if (stage >= 2) part(gold, s * 23, -65, 10, 18, 5, 17)
+    if (stage >= 3) part(aqua, s * 47, -48, 6, 13, 5, 14)
+    if (stage >= 4) for (let j = 0; j < 3; j++) part(gold, s * (69 - j * 6), -19 - j * 10, -20, 9, 29, 6, sphere, -s * 0.86)
+  }
+  if (skin === 'ninja') {
+    part(ink, 0, 19, -5, 61, 51, 48)
+    part('#30295a', 0, -40, 30, 36, 6, 6, box, 0.49)
+    moving.push(joint(-32, -23, 0, part(red, -55, -26, -12, 31, 8, 5, box, 0.2)))
+  }
+  if (skin === 'pirate') {
+    part('#14c698', -53, -11, 23, 10, 16, 11)
+    part(red, -53, 1, 25, 11)
+    part(gold, -47, -1, 36, 6, 4, 4)
+    part(ink, -51, 4, 35, 2)
+  }
+  if (skin === 'dino') {
+    part(suit, 0, 22, -7, 62, 54, 48)
+    for (let i = -2; i <= 2; i++) part(snow, i * 13, 44, 49, 5, 7, 4, cone, Math.PI)
+  }
+  let visorBone: T.Bone | undefined
+  if (skin === 'knight') {
+    const visor = part('#8196bb', 0, 51, 44, 47, 9, 7, box)
+    visorBone = joint(0, 47, 0, visor)
+    for (let i = -2; i <= 2; i++) visorBone.attach(part(ink, i * 12, 51, 51, 2, 6, 2, box))
+  }
+  if (skin === 'astro' || skin === 'racer') {
+    const glass = part('#93efff', 0, 21, 30, 54, 43, 43)
+    glass.material = glass.material.clone()
+    materials.set('visor', glass.material)
+    Object.assign(glass.material, { transparent: true, opacity: 0.17, depthWrite: false, shininess: 110 })
+  }
+  if (skin === 'astro') for (let i = -1; i <= 1; i++) part([red, aqua, gold][i + 1], i * 10, -34, 38, 4)
+  if (['pirate', 'ninja', 'viking', 'knight'].includes(skin)) {
+    part(ink, 0, -58, 18, 34, 6, 15, box)
+    part(gold, 0, -58, 34, 9, 7, 4, box)
+  }
+  if (skin === 'hero' || skin === 'vampire') {
+    moving.push(joint(0, -19, -24, part(skin === 'hero' ? red : '#52154d', 0, -53, -34, 59, 37, 8, box)))
+  }
+  const colors: Record<string, string> = {
+    ninja: '#a1a9d3',
+    hero: aqua,
+    dino: '#97eb39',
+    astro: snow,
+    racer: red,
+    pirate: gold,
+    vampire: ink,
+    knight: '#bbf6ff',
+    viking: '#87daff',
+  }
+  if (skin || dragon || robot)
+    for (let i = 0; i < 4; i++)
+      effects.push(part(colors[skin] ?? (dragon ? '#e4edff' : aqua), 0, 0, 0, 4, 4, 4, skin === 'ninja' || !skin ? sphere : star))
+  const jaw = croc ? part(accent, 0, -11, 39, 40, 8, 21) : null
+  const bats =
+    skin === 'vampire'
+      ? effects.map((m) =>
+          [-1, 1].map((s) => {
+            const wing = part(ink, 0, 0, 0, 8, 3, 3, cone)
+            wing.rotation.z = s * 1.18
+            m.attach(wing)
+            wing.position.x = s * 1.5
+            return wing
+          }),
+        )
+      : []
+  const antenna = root.children.find((o) => robot && o.position.y === 81)
+  const swing = skin === 'racer' ? 6 : skin === 'astro' ? 1.3 : skin === 'ninja' ? 4 : 2.5
+  function pose(t: number) {
+    const happy = mood === 'happy'
+    const beat = Math.sin(t * swing)
+    const jump = happy ? Math.sin(Math.min(1, t / 1.2) * Math.PI) : 0
+    shoulders.forEach((b, i) => (b.rotation.z = (i ? 1 : -1) * (0.15 * beat + jump * 1.55)))
+    horns.forEach((h) => (h.position.y = 58 + (base === 'monster' ? beat * 5 : stage * 2)))
+    if (jaw) jaw.position.y = -11 - (happy || mood === 'talking' ? Math.abs(beat) * 7 : 0)
+    bats.forEach((pair) => pair.forEach((wing, i) => (wing.rotation.z = (i ? 1 : -1) * (1.3 + 0.55 * Math.sin(t * 9)))))
+    if (skin === 'astro') boots.forEach((boot, i) => (boot.position.z = 8 + beat * (i ? 13 : -13)))
+    if (skin === 'pirate') root.rotation.z += jump * 0.26
+    if (skin === 'viking') root.rotation.x += jump * 0.32
+    if (skin === 'dino') root.position.y += Math.abs(beat) * (happy ? 8 : 3)
+    if (skin === 'hero') root.rotation.z -= jump * 0.58
+    if (skin === 'racer') root.position.x += jump * 12 * beat
+    if (skin === 'vampire') root.position.y += jump * 10
+    tail.rotation.y = 0.42 * beat
+    moving.forEach((b, i) => (b.rotation.z = beat * (i ? -0.12 : 0.12)))
+    if (visorBone) visorBone.rotation.x = 0.16 * beat - 0.42 * jump
+    if (antenna) antenna.position.x = beat * 4
+    wings.forEach((m, i) => {
+      m.rotation.y = (i < 3 ? -1 : 1) * 0.48 * Math.sin(5 * t)
+      m.scale.y = (34 - (i % 3) * 4) * (1 + stage * 0.08)
+    })
+    if (base === 'monster') {
+      root.scale.y *= 1 + 0.045 * beat
+      root.scale.x *= 1 - 0.035 * beat
+    }
+    if (monkey && happy) root.rotation.x += Math.PI * 2 * Math.min(t / 1.2, 1)
+    if (skin === 'ninja' && happy) root.rotation.y += Math.PI * 2 * Math.min(t / 0.9, 1)
+    if (skin === 'hero' || skin === 'astro') root.position.y += beat * 5
+    if (skin === 'racer') root.rotation.z += 0.09 * beat
+    effects.forEach((m, i) => {
+      const a = t * swing + (i * Math.PI) / 2
+      m.position.set(77 * Math.cos(a), 58 * Math.sin(a), 30 * Math.sin(a))
+      if (!skin && dragon) m.position.set(14 + i * 6, 9 + ((t * 22 + i * 7) % 27), 66 + i * 4)
+      if (!skin && robot) m.position.set(i % 2 ? 22 : -22, -91 - i, 8)
+      m.visible = happy || !!skin
+      m.rotation.z = a
+    })
+  }
+  return { pose, root, eyes, lids, arms, mouth, dispose: () => materials.forEach((m) => m.dispose()) }
 }

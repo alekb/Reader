@@ -21,7 +21,7 @@ export function mountBuddy(canvas: HTMLCanvasElement, ready: (value: boolean) =>
     renderer.setScissorTest(true)
   }
   const gpu = renderer
-  const { root, eyes, lids, arms, mouth, dispose } = buddyModel(...args)
+  const { pose, root, eyes, lids, arms, mouth, dispose } = buddyModel(...args)
   const mood = args[3]
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const start = performance.now()
@@ -51,6 +51,7 @@ export function mountBuddy(canvas: HTMLCanvasElement, ready: (value: boolean) =>
       arm.rotation.z = (i ? 1 : -1) * (0.45 + 0.08 * wave)
     })
     if (mood === 'talking') mouth.scale.y = 5 + 4 * Math.sin(t * 15)
+    pose(t)
     const side = Math.min(320, canvas.width)
     gpu.setViewport(0, 0, side, side)
     gpu.setScissor(0, 0, side, side)

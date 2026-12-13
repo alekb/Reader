@@ -4,7 +4,7 @@ import { Character } from '../components/Character'
 import { JourneyMap } from '../components/JourneyMap'
 import { Screen, StarCount } from '../components/ui'
 import { GROUPS } from '../content/gpcs'
-import { levelName, levelProgress, unlockedTricks } from '../content/parts'
+import { evolution, levelName, levelProgress, unlockedTricks } from '../content/parts'
 import { soundsKnown, summarize } from '../engine/curriculum'
 import { minutesToday } from '../engine/reminders'
 import { dayKey, shieldState } from '../engine/scheduler'
@@ -91,9 +91,9 @@ export function Home() {
             </div>
           </button>
         </JourneyMap>
-        <div className="mx-auto mt-3 flex w-56 flex-col items-center">
+        <div className="mx-auto mt-3 flex w-full flex-col items-center">
           <div className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-grape shadow">
-            Lv {lp.level} · {levelName(lp.level)}
+            Lv {lp.level} · {levelName(lp.level)} · {evolution(lp.level)}
           </div>
           <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/70">
             <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.round(lp.fraction * 100)}%` }} />
@@ -112,6 +112,7 @@ export function Home() {
       >
         ▶ Play <span className="text-base">{island.title}</span>
       </button>
+      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/haven')}>🏡 My island · Pets & decorations</button>
       <div className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-2 text-sm font-bold text-ink/60">
         <span>
           Today: {todayMin} / {progress.dailyGoalMin} min

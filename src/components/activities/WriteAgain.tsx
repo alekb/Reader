@@ -1,3 +1,5 @@
+import {useContext} from 'react'
+import {AdvanceQuest} from '../advanceQuest'
 import { useEffect, useRef, useState } from 'react'
 import { GPC_BY_ID } from '../../content/gpcs'
 import { graphemeLabel, traceTexts } from '../../content/graphemes'
@@ -15,6 +17,7 @@ interface Props extends ActivityProps {
 
 /** Write a sound the child already knows with the stroke guide (sounds met before the guide existed). */
 export function WriteAgain({ gpcId, onWritten, onResult, onDone }: Props) {
+  const advanceQuest=useContext(AdvanceQuest)
   const gpc = GPC_BY_ID[gpcId]
   const texts = traceTexts(gpc)
   const label = graphemeLabel(gpc.id, gpc.grapheme)
@@ -40,6 +43,7 @@ export function WriteAgain({ gpcId, onWritten, onResult, onDone }: Props) {
           speakSound(gpcId)
           if (index + 1 < texts.length) setIndex(index + 1)
           else {
+            advanceQuest()
             onWritten()
             finish.current = window.setTimeout(onDone, 700)
           }

@@ -312,6 +312,12 @@ if (firebaseEnabled) {
     }
   })
 
+  // Firestore transactions cannot queue offline. Retry unsent local edits on reconnect.
+  if (typeof window !== 'undefined') window.addEventListener('online', () => {
+    const sync = useSync.getState()
+    if (sync.user && !wiping && useProgress.getState().dirty !== lastPushedDirty) void sync.push()
+  })
+
   useProgress.subscribe((state, prev) => {
     if (state.dirty === prev.dirty || state.dirty === lastPushedDirty) return
     if (!useSync.getState().user) return

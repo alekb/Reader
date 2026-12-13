@@ -165,6 +165,9 @@ export function createWorld(canvas: HTMLCanvasElement, start: number, landed: (i
       void main(){
         float wave=sin(sea.y*8.+time*1.6+sin(sea.x*2.+time))+sin(sea.x*3.-time+sea.y*3.);
         vec3 color=mix(vec3(.01,.34,.72),vec3(.08,.85,.86),.55+.095*wave);
+        float shore=length(vec2(mod(sea.x+3.8,7.6)-3.8,sea.y*.85));
+        color*=.72+.28*smoothstep(1.4,2.8,shore+.06*wave);
+        color+=vec3(.13,.09,.04)*pow(max(0.,sin(sea.x*.85+wave*.25)),8.);
         color=mix(color,vec3(.88,1.,1.),smoothstep(1.8,1.99,wave)*.85);
         gl_FragColor=vec4(mix(color,vec3(.76,.95,1.),smoothstep(2.,16.,-sea.y)),1.);
       }`,
@@ -176,6 +179,32 @@ export function createWorld(canvas: HTMLCanvasElement, start: number, landed: (i
     for (let j = -1; j <= 1; j++)
       add(scene, ball, white, i * spacing + j * 0.96, 2.1 + Math.sin(i * 5) - Math.abs(j) * 0.32, -8, 1.32, 0.75, 0.85)
   }
+  const home = new T.Group()
+  scene.add(home)
+  home.visible = false
+  const boat = new T.Group()
+  scene.add(boat)
+  add(boat, rock, wood, 0, 0, 0, 0.68, 0.31, 0.32)
+  add(boat, drum, wood, 0, 0.54, 0, 0.036, 1.1, 0.036)
+  add(boat, cone, white, 0.22, 0.66, 0, 0.29, 0.79, 0.045)
+  add(boat, cone, '#ef4358', -0.19, 0.55, 0, 0.23, 0.6, 0.05)
+  const creatures = Array.from({ length: 6 }, (_, i) => {
+    const creature = new T.Group()
+    scene.add(creature)
+    const c = i < 2 ? '#ff8136' : i < 4 ? white : '#fc5fbd'
+    add(creature, ball, c, 0, 0, 0, 0.14, 0.08, 0.09)
+    for (const s of [-1, 1]) add(creature, ball, c, s * 0.14, 0, 0, 0.13, 0.035, 0.12)
+    return creature
+  })
+  const pet = new T.Group()
+  home.add(pet)
+  const falls = Array.from({ length: 9 }, (_, i) => add(scene, ball, i % 2 ? '#9feaff' : '#3cbeff', 0, 0, 0, 0.09, 0.32, 0.075))
+  const hour = new Date().getHours()
+  const night = hour < 6 || hour >= 20
+  sun.color.set(night ? '#8da5ff' : hour >= 17 ? '#ffab68' : '#fff1cf')
+  const season = Math.floor(((new Date().getMonth() + 1) % 12) / 3)
+  const flakes = Array.from({ length: 24 }, () => add(scene, ball, [white, '#ffbbe3', '#b5f268', '#ff9b36'][season], 0, 0, 0, 0.04, 0.05, 0.035))
+  let zoom = 1
   let position = start,
     target = start,
     from = start,
@@ -191,18 +220,42 @@ export function createWorld(canvas: HTMLCanvasElement, start: number, landed: (i
   function draw(now: number) {
     const u = reduced.matches ? 1 : Math.min(1, Math.max(0, (now - began) / 930))
     if (visible && !reduced.matches) frame = requestAnimationFrame(draw)
-    if (now < next && !pending) return
-    next = now + 40
+    if (now < next) return
+    next = now + 42
     const t = reduced.matches ? 0 : now * 0.001
     position = from + (target - from) * u * u * (3 - 2 * u)
     const lift = Math.sin(Math.PI * u) * Math.min(3, Math.abs(target - from) * 1.65)
     const x = position * spacing
-    camera.position.set(x, 4.25 + lift, 7.55 + lift)
+    const burst = reduced.matches ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (now - opening) / 1100)))
+    camera.position.set(x + burst * 0.8, 4.25 + lift, 7.55 * zoom + lift - burst * 1.12)
+    const travel = u < 1
+    boat.visible = travel && !home.visible
+    boat.position.set(x, -0.81 + 0.08 * Math.cos(5 * t), 3.24)
+    boat.rotation.z = 0.09 * Math.sin(t * 4)
+    pet.position.set(1.13 + 0.44 * Math.sin(t), 0.52 + 0.13 * Math.abs(Math.sin(t * 3)), 0.85)
+    creatures.forEach((m, i) => {
+      m.position.set(
+        x + Math.sin(t * 0.51 + i * 4) * 3.3,
+        (i < 2 ? -1.03 : i < 4 ? 2.5 : 1.02) + Math.sin(t * 2 + i) * 0.16,
+        i < 2 ? 2.65 : i < 4 ? -2.4 : 0.34,
+      )
+      m.children[1].rotation.z = Math.sin(t * 9) * 0.72
+      m.children[2].rotation.z = -m.children[1].rotation.z
+    })
+    falls.forEach((m, i) => {
+      m.visible = !home.visible && [2, 3, 5, 12, 15].includes(target) && !travel
+      m.position.set(x - 1.35 + (i % 3) * 0.12, 0.2 - ((t * 1.7 + i * 0.36) % 1.35), 1.77)
+    })
+    flakes.forEach((m, i) => {
+      m.position.set(x + 4 * Math.sin(i * 13 + t * 0.2), 3.6 - ((i * 0.71 + t * 0.62) % 4.4), Math.cos(i * 3) * 2)
+      m.visible = Math.sin(t * 0.19) > -0.4
+    })
+
     camera.lookAt(x, 0.66, 0)
     water.position.x = x
     waterMat.uniforms.time.value = t
     for (const [i, { island, lid, crystal, id, halo }] of islands.entries()) {
-      island.visible = Math.abs(i - position) < 2
+      island.visible = !home.visible && Math.abs(i - position) < Math.max(2, zoom * 1.6)
       if (!island.visible) continue
       island.position.y = 0.055 * Math.sin(t * 1.7 + i)
       halo.position.y = -1.04 - island.position.y
@@ -242,6 +295,41 @@ export function createWorld(canvas: HTMLCanvasElement, start: number, landed: (i
         from = position
         target = index
         began = performance.now()
+      }
+      refresh()
+    },
+    zoom(value: number) {
+      zoom = value
+      refresh()
+    },
+    decorate(roof: string, trees: number, words: number, trophies: number, books: number, animal: number) {
+      home.clear()
+      home.visible = true
+      home.add(pet)
+      pet.clear()
+      add(home, rock, wood, 0, -0.42, 0, 3, 1, 2.2)
+      add(home, drum, leaf, 0, 0.11, 0, 3, 0.2, 2.2)
+      add(home, block, '#ffe2a3', 0, 0.96, -0.73, 2, 1.55, 1.46)
+      add(home, cone, roof, 0, 2.05, -0.73, 1.7, 1.3, 1.46).rotation.y = 0.4
+      add(home, block, wood, 0, 0.7, 0.04, 0.51, 1, 0.08)
+      for (const s of [-1, 1]) add(home, block, '#8ce8ff', s * 0.64, 1.15, 0.05, 0.4, 0.5, 0.08)
+      for (let j = 0; j < trees; j++) {
+        const h = 0.45 + Math.min(1.45, words / 60)
+        const x = [-1.84, 1.87, 2.31][j]
+        add(home, drum, wood, x, 0.2 + h / 2, -0.7 + j * 0.24, 0.1, h, 0.1)
+        add(home, ball, '#67c433', x, h + 0.3, -0.7 + j * 0.24, h * 0.32, h * 0.43, h * 0.32)
+      }
+      for (let i = 0; i < Math.min(16, trophies); i++)
+        add(home, gem, gold, ((i % 8) - 3.5) * 0.22, 0.43 + Math.floor(i / 8) * 0.32, 1.68, 0.1, 0.16, 0.1)
+      for (let i = 0; i < Math.min(10, books); i++) add(home, block, [roof, white, gold][i % 3], -1.93 + i * 0.11, 0.41, 0.13, 0.1, 0.42, 0.26)
+      if (animal >= 0) {
+        const c = [gold, white, '#31bb88'][animal]
+        add(pet, ball, c, 0, 0, 0, 0.3)
+        for (const s of [-1, 1]) {
+          add(pet, ball, '#211438', s * 0.11, 0.06, 0.27, 0.045)
+          if (animal) add(pet, animal === 1 ? ball : cone, c, s * 0.14, 0.31, 0, 0.09, 0.23, 0.1)
+        }
+        add(pet, ball, '#ff8455', 0, -0.04, 0.3, 0.079, 0.048, 0.06)
       }
       refresh()
     },

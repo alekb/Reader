@@ -1,3 +1,5 @@
+import {useContext} from 'react'
+import {AdvanceQuest} from '../advanceQuest'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { sfx } from '../../speech/sfx'
@@ -35,6 +37,7 @@ interface Props {
 }
 
 export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, correction, instruction, columns = 2, big = true, children, questionKey }: Props) {
+  const advanceQuest=useContext(AdvanceQuest)
   const [phase, setPhase] = useState<'asking' | 'correct' | 'wrong' | 'retry' | 'done'>('asking')
   const [picked, setPicked] = useState<string | null>(null)
   const startRef = useRef<number>(Date.now())
@@ -65,6 +68,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
     if (doneRef.current) return
     doneRef.current = true
     setPhase('done')
+    advanceQuest()
     setTimeout(onDone, 650)
   }
 

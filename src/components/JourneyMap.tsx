@@ -11,6 +11,11 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
     0,
     GROUPS.findIndex((g) => g.id === p.currentGroup),
   )
+  const [zoom, setZoom] = useState(1)
+  const [prize, setPrize] = useState<number | null>(null)
+  const [secret, setSecret] = useState(false)
+  const [hour] = useState(() => new Date().getHours())
+  const light = hour < 6 || hour >= 20 ? 'night' : hour >= 17 ? 'sunset' : 'day'
   const [index, setIndex] = useState(current)
   const [landed, setLanded] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
@@ -57,19 +62,27 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
   useEffect(() => {
     if (ready) engine.current?.focus(index, p.treasures)
   }, [index, ready, p.treasures])
+  useEffect(() => {
+    if (ready) engine.current?.zoom(zoom)
+  }, [ready, zoom])
   function visit(i: number) {
     if (i < 0 || i >= GROUPS.length || i === index) return
     sfx.pop()
     setLanded(null)
+    setZoom(1)
+    setSecret(false)
     setIndex(i)
   }
   function open() {
-    if (!flying && collect(g.id)) sfx.unlock()
+    if (!flying && collect(g.id)) {
+      setPrize(g.id)
+      sfx.unlock()
+    }
   }
   return (
     <section aria-label="Your journey" className="world">
       <div
-        className="seascape"
+        className={`seascape ${light}`}
         onPointerDown={(e) => {
           if (e.target !== canvas.current || !e.isPrimary || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -91,7 +104,7 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
             {g.theme.emoji}
           </div>
         )}
-        {here && !flying && (
+        {here && !flying && zoom === 1 && (
           <div key={index} className="island-buddy">
             {children}
           </div>
@@ -102,10 +115,27 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
         <button className="starboard" disabled={index === GROUPS.length - 1} aria-label="Next island" onClick={() => visit(index + 1)}>
           ›
         </button>
+        {ready && (
+          <button className="zoom-map" aria-label="Change map zoom" onClick={() => setZoom(zoom === 1 ? 2 : zoom === 2 ? 3 : 1)}>
+            {zoom === 1 ? '−' : zoom === 2 ? '− −' : '＋'}
+          </button>
+        )}
+        {!flying && (
+          <button
+            className="secret"
+            aria-label="Discover a visitor"
+            onClick={() => {
+              sfx.pop()
+              setSecret(!secret)
+            }}
+          >
+            {secret ? ['🐚', '🦀', '🦄', '🐠'][index % 4] : '✦'}
+          </button>
+        )}
         <div className="island-count">
           {index + 1} / {GROUPS.length}
         </div>
-        {done && !opened && !flying && (
+        {done && !opened && !flying && zoom === 1 && (
           <button className="chest-target" onClick={open} aria-label="Collect island treasure">
             Open!
           </button>
@@ -144,6 +174,7 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
           {waiting >= 0 && waiting !== index && <button onClick={() => visit(waiting)}>🎁 Find treasure</button>}
         </div>
       </div>
+      {prize !== null && <Treasure id={prize} close={() => setPrize(null)} />}
       <details className="crystals">
         <summary>
           💎 My crystals · {p.treasures.length} / {GROUPS.length}
@@ -161,5 +192,32 @@ export function JourneyMap({ children, arrival }: { children: ReactNode; arrival
         </div>
       </details>
     </section>
+  )
+}
+
+function Treasure({ id, close }: { id: number; close: () => void }) {
+  const tier = id === 16 ? 4 : id % 4 === 0 ? 3 : id % 3 === 0 ? 2 : id % 2 === 0 ? 1 : 0
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={dialog} onClose={close} aria-labelledby="loot-title" className={'loot tier-' + tier}>
+      <div className="text-sm uppercase tracking-widest">{['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'][tier]}</div>
+      <div className="loot-gem" aria-hidden="true">
+        💎
+        {Array.from({ length: 12 }, (_, i) => (
+          <i key={i} style={{ rotate: i * 30 + 'deg' }}>
+            ✦
+          </i>
+        ))}
+      </div>
+      <h2 id="loot-title" className="text-2xl font-extrabold">
+        {GROUPS[id - 1].title} crystal
+      </h2>
+      <button className="btn btn-secondary mt-4" onClick={close}>
+        Keep exploring
+      </button>
+    </dialog>
   )
 }

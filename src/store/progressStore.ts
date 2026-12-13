@@ -77,6 +77,7 @@ interface ProgressState {
   setPaint: (target: 'hat' | 'outfit', paintId: string | null) => void
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
+  decorate: (patch:Partial<NonNullable<Progress['haven']>>)=>void
   collectTreasure: (id: number) => boolean
   hatchEgg: () => string | null
   /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
@@ -275,6 +276,12 @@ export const useProgress = create<ProgressState>()(
         set({ progress: { ...p, character: base, look: { ...p.look, color }, updatedAt: Date.now() }, dirty: get().dirty + 1 })
       },
 
+      decorate: (patch) => {
+        const p=get().progress
+        if(!p)return
+        const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
+        set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
+      },
       collectTreasure: (id) => {
         const p = get().progress
         if (!p || !p.completedGroups.includes(id) || p.treasures.includes(id)) return false

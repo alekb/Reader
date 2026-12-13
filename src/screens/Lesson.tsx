@@ -1,3 +1,5 @@
+import { AdvanceQuest } from '../components/advanceQuest'
+import { Adventure } from '../components/Adventure'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BlendWords } from '../components/activities/BlendWords'
@@ -42,6 +44,7 @@ export function Lesson() {
   const endSession = useProgress((s) => s.endSession)
   const [lesson, setLesson] = useState<LessonPlan | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
+  const [quest, setQuest] = useState({ step: -1, wins: 0, last: '' })
   const [starTrigger, setStarTrigger] = useState(0)
   const [starAmount, setStarAmount] = useState(0)
   const [confirmExit, setConfirmExit] = useState(false)
@@ -78,6 +81,7 @@ export function Lesson() {
 
   const onResult = (r: ActivityResult) => {
     recordResult(r, step.kind)
+    setQuest((q) => ({ step: stepIndex, wins: q.step === stepIndex ? q.wins : 0, last: r.id }))
     if (step.kind === 'speedSounds') {
       speedRef.current.attempts++
       if (r.correct) speedRef.current.correct++
@@ -123,7 +127,16 @@ export function Lesson() {
   const body = (() => {
     switch (step.kind) {
       case 'speedSounds':
-        return <SpeedSounds key={stepIndex} items={step.items} knownGpcIds={knownGpcIds} knownTricky={knownTricky} onResult={onResult} onDone={nextStep} />
+        return (
+          <SpeedSounds
+            key={stepIndex}
+            items={step.items}
+            knownGpcIds={knownGpcIds}
+            knownTricky={knownTricky}
+            onResult={onResult}
+            onDone={nextStep}
+          />
+        )
       case 'oralBlend':
         return <OralBlend key={stepIndex} words={step.words} onResult={onResult} onDone={nextStep} />
       case 'newSound':
@@ -141,13 +154,37 @@ export function Lesson() {
       case 'writeAgain':
         return <WriteAgain key={stepIndex} gpcId={step.gpcId} onWritten={() => markWritten(step.gpcId)} onResult={onResult} onDone={nextStep} />
       case 'blend':
-        return <BlendWords key={stepIndex} words={step.words} knownGpcIds={[...knownGpcIds, ...lesson.newGpcIds]} onResult={onResult} onDone={nextStep} />
+        return (
+          <BlendWords
+            key={stepIndex}
+            words={step.words}
+            knownGpcIds={[...knownGpcIds, ...lesson.newGpcIds]}
+            onResult={onResult}
+            onDone={nextStep}
+          />
+        )
       case 'trickyIntro':
-        return <TrickyIntro key={stepIndex} word={step.word} onIntroduced={() => introduceItem('tricky', step.word.word)} onResult={onResult} onDone={nextStep} />
+        return (
+          <TrickyIntro
+            key={stepIndex}
+            word={step.word}
+            onIntroduced={() => introduceItem('tricky', step.word.word)}
+            onResult={onResult}
+            onDone={nextStep}
+          />
+        )
       case 'sentences':
         return <Sentences key={stepIndex} sentences={step.sentences} onResult={onResult} onDone={nextStep} />
       case 'build':
-        return <BuildWord key={stepIndex} words={step.words} knownGpcIds={[...knownGpcIds, ...lesson.newGpcIds]} onResult={onResult} onDone={nextStep} />
+        return (
+          <BuildWord
+            key={stepIndex}
+            words={step.words}
+            knownGpcIds={[...knownGpcIds, ...lesson.newGpcIds]}
+            onResult={onResult}
+            onDone={nextStep}
+          />
+        )
       case 'close':
         return null
     }
@@ -159,10 +196,19 @@ export function Lesson() {
         title={STEP_TITLES[step.kind]}
         onBack={() => setConfirmExit(true)}
         progress={stepIndex / Math.max(1, total - 1)}
-        right={<div className="text-sm font-bold text-ink/50">{stepIndex + 1}/{total - 1}</div>}
+        right={
+          <div className="text-sm font-bold text-ink/50">
+            {stepIndex + 1}/{total - 1}
+          </div>
+        }
       />
+      <Adventure step={step} wins={quest.step === stepIndex ? quest.wins : 0} last={quest.step === stepIndex ? quest.last : ''} />
       <FloatingStars amount={starAmount} trigger={starTrigger} />
-      <div className="step-arrival flex flex-1 flex-col" key={stepIndex}>{body}</div>
+      <div className="step-arrival flex flex-1 flex-col" key={stepIndex}>
+        <AdvanceQuest.Provider value={() => setQuest((q) => ({ ...q, step: stepIndex, wins: q.step === stepIndex ? q.wins + 1 : 1 }))}>
+          {body}
+        </AdvanceQuest.Provider>
+      </div>
       {confirmExit && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/50 p-6" onClick={() => setConfirmExit(false)}>
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>

@@ -23,3 +23,10 @@ it('backfills legacy saves and combines offline collections', () => {
   expect(migrateProgress({ ...child, treasures: undefined })?.treasures).toEqual([])
   expect(mergeProgress({ ...child, treasures: [1, 3] }, { ...child, treasures: [2, 3] })?.treasures).toEqual([1, 2, 3])
 })
+
+it('preserves planted trees, pets and the latest home choices across devices', () => {
+  const p = createProgress('Mia', 'monkey', 1)
+  const a = { ...p, haven: { trees: 3, pet: 0, roof: 1, hatched: [0], changedAt: 3 } }
+  const b = { ...p, updatedAt: 10, haven: { trees: 1, pet: 1, roof: 2, hatched: [1], changedAt: 2 } }
+  expect(mergeProgress(a, b)?.haven).toEqual({ ...a.haven, hatched: [0, 1] })
+})

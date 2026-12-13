@@ -43,6 +43,7 @@ export interface Progress {
    */
   writtenGpcs: string[]
   /** Sticker ids collected from the daily surprise egg. */
+  haven?: {roof:number; trees:number; pet:number; hatched?:number[]; changedAt?:number}
   treasures: number[]
   stickers: string[]
   /** Day key of the last hatched egg (one per day). */
