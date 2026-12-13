@@ -1,3 +1,4 @@
+import { profileKey } from '../tutor/speech'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { childList, useProgress } from './progressStore'
 import { createProgress, LEGACY_CHILD_ID, migrateProgress } from '../engine/progress'
@@ -9,6 +10,41 @@ const names = () => childList(S()).map((c) => c.childName)
 
 describe('several children on one device', () => {
   beforeEach(() => S().clearDevice())
+
+  it('separates microphone approval across legacy profiles and resets', () => {
+    const p = { id: LEGACY_CHILD_ID, createdAt: 1 }
+    expect(profileKey(p, 'a')).not.toBe(profileKey(p, 'b'))
+    expect(profileKey(p, 'a')).not.toBe(profileKey({ ...p, createdAt: 2 }, 'a'))
+  })
+
+  it('keeps practice XP without completion rewards for shortened sessions', () => {
+    S().setup('Leo', 'robot')
+    S().startSession(1)
+    S().recordResult({ kind: 'word', id: 'sat', correct: true, ms: 900 }, 'blend')
+    const before = S().progress!
+    const summary = S().endSession(false)!
+    expect(summary.log.completed).toBe(false)
+    expect(summary.eggAvailable).toBe(false)
+    expect(S().progress).toMatchObject({ sessionsCompleted: 0, xp: before.xp, streak: before.streak })
+    expect(S().progress!.tutor!.events).toHaveLength(1)
+  })
+
+  it('rejects delayed answers after a cloud reset and during the next lesson', () => {
+    S().setup('Leo', 'robot')
+    S().startSession(1)
+    const old = S().active!.id
+    const p = S().progress!
+    const fresh = createProgress('Leo', 'robot', p.createdAt + 1, p.id)
+    S().setChildren({ [p.id]: { progress: fresh, sessions: [] } })
+    expect(S().active).toBeNull()
+    const late = () => S().recordResult({ kind: 'word', id: 'sat', correct: true, ms: 900 }, 'blend', old)
+    late()
+    expect(S().progress).toEqual(fresh)
+    S().startSession(1)
+    late()
+    expect(S().active!.attempts).toBe(0)
+    expect(S().progress).toEqual(fresh)
+  })
 
   it('adds, switches and keeps each child separate', () => {
     S().setup('Leo', 'robot')
@@ -37,6 +73,7 @@ describe('several children on one device', () => {
   it('starts one child over, keeping name, buddy and settings', () => {
     S().setup('Leo', 'monster')
     S().setSettings({ voice: 'female' })
+    S().startSession(1)
     S().recordResult({ kind: 'word', id: 'sat', correct: true, ms: 900 }, 'blend')
     const id = S().progress!.id
     S().resetChild(id)

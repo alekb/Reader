@@ -1,3 +1,4 @@
+import {Report} from '../tutor/Report'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { RecordSounds } from '../components/RecordSounds'
@@ -64,7 +65,7 @@ export function Dashboard() {
           </button>
         ))}
       </div>
-      {tab === 'progress' && <ProgressTab />}
+      {tab === 'progress' && <><Report key={progress.id}/><ProgressTab /></>}
       {tab === 'activity' && <ActivityTab sessions={sessions} goalMin={progress.dailyGoalMin} />}
       {tab === 'sounds' && <SoundsTab />}
       {tab === 'account' && <AccountTab />}

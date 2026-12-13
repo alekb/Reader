@@ -64,7 +64,7 @@ export function SessionComplete() {
       <div className="victory">
         <div className="prize-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></div>
         <Character base={progress.character} look={progress.look} level={level} mood="happy" size={170} />
-        <h1 className="text-4xl font-extrabold">Session done!</h1>
+        <h1 className="text-4xl font-extrabold">{log.completed ? 'Session done!' : 'Time for a break!'}</h1>
       </div>
       <div className="prize-stats grid w-full grid-cols-3 gap-3">
         <Stat label="stars" value={`⭐ ${log.xpEarned}`} />
@@ -153,6 +153,7 @@ export function SessionComplete() {
       )}
       {summary.shieldUsed && <div className="rounded-2xl bg-sky-100 px-4 py-2 text-center font-extrabold text-sky-800">🛡️ Your shield saved your streak!</div>}
       <div className="text-lg font-bold text-ink/60">🔥 {progress.streak.count}-day streak</div>
+      <button className="tile w-full p-4 font-bold" onClick={()=>nav('/learn/books')}>📚 Finish with a story</button>
       <button onClick={() => nav('/', { state: { arrival: summary.completedGroups[0] ?? progress.currentGroup } })} className="btn btn-primary mt-2 w-full">
         Done ✓
       </button>

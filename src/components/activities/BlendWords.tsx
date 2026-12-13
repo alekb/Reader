@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { profileKey } from '../../tutor/speech'
+import { Voice } from '../../tutor/Voice'
+import { useProgress } from '../../store/progressStore'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GPC_BY_ID } from '../../content/gpcs'
 import { WORDS } from '../../content/words'
 import type { DecodableWord } from '../../content/words'
@@ -28,6 +31,8 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<'read' | 'check'>('read')
   const [active, setActive] = useState<number | null>(null)
+  const child = useProgress(s => s.progress && profileKey(s.progress))
+  const prompts = useRef(0)
   const [helped, setHelped] = useState(false)
   const word = words[index]
   const alien = word ? isNonsense(word) : false
@@ -37,6 +42,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
   useEffect(() => {
     setPhase('read')
     setActive(null)
+    prompts.current = 0
     setHelped(false)
     stopSpeaking()
     if (!word) return
@@ -124,6 +130,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
             segments={tiles(word)}
             active={active}
             onTap={(i) => {
+              prompts.current++
               sfx.tap()
               stopSpeaking()
               setActive(i)
@@ -131,8 +138,9 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
             }}
           />
         </div>
+        {!alien && child && <Voice child={child} line={word.word} word />}
         <div className="flex flex-wrap justify-center gap-3">
-          <button onClick={() => soundOutWithHighlight(false)} className="btn btn-secondary">
+          <button onClick={() => { prompts.current++; void soundOutWithHighlight(false) }} className="btn btn-secondary">
             🐢 Sound it out
           </button>
           <button
@@ -176,7 +184,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
         instruction={check.instruction}
         columns={check.columns}
         big={check.kind === 'picture'}
-        onAnswer={(correct, ms) => onResult({ kind: 'word', id: word.word, correct: correct && !helped, ms, group: word.group, nonsense: alien })}
+        onAnswer={(correct, ms,picked,hints) => onResult({ picked,hints:hints+prompts.current+(helped?1:0),kind: 'word', id: word.word, correct: correct && !helped, ms, group: word.group, nonsense: alien })}
         onDone={next}
       >
         {check.kind === 'picture' && <div className="font-letter text-center text-5xl font-bold">{word.word}</div>}

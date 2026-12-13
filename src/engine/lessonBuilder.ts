@@ -1,3 +1,4 @@
+import {priority} from '../tutor/learning'
 /**
  * Builds a daily session (12-15 minutes) in the fixed order recommended in
  * docs/RESEARCH.md §10.1:
@@ -105,7 +106,7 @@ export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
   const now = opts.now
   const basePolicy = newItemPolicy(p, now)
   const policy = opts.forceNoNew ? { ...basePolicy, allowNewGpc: false, allowNewTricky: false, reason: 'Review went badly today: no new material.' } : basePolicy
-  const light = opts.light || p.lastSessionAccuracy < 0.7
+  const light = opts.light || p.lastSessionAccuracy < 0.7 || (p.tutor?.goal??12)<=7 || (p.tutor?.events.slice(-6).filter(e=>!e.correct||e.hints).length??0)>=4
   const steps: Step[] = []
 
   const group = GROUPS.find((g) => g.id === p.currentGroup) ?? GROUPS[0]
@@ -128,6 +129,7 @@ export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
       .map((id) => ({ type: 'gpc', id }) as ReviewItem)
     review = [...review, ...recent]
   }
+  review.sort((a,b)=>priority(p,b.type,b.id)-priority(p,a.type,a.id))
   review = review.slice(0, maxReview)
   if (review.length > 0) steps.push({ kind: 'speedSounds', items: review })
 
@@ -169,6 +171,8 @@ export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
     // Review words: prefer words from the current/last group the child has not read often.
     const reviewPool = pool.filter((w) => !focus.includes(w))
     const reviewWords = pickWords(reviewPool, Math.max(0, target - 1 - focus.length), rnd, (w) => (p.knownWords[w.word] ?? 0) < 2)
+    const weak=reviewPool.filter(w=>priority(p,'word',w.word)>0).sort((a,b)=>priority(p,'word',b.word)-priority(p,'word',a.word))[0]
+    if(weak&&reviewWords.length&&!reviewWords.includes(weak))reviewWords[0]=weak
     const words: DecodableWord[] = [...focus, ...reviewWords].sort((a, b) => blendDifficulty(a) - blendDifficulty(b))
     const alien = makeNonsenseWord(poolIds, rnd)
     if (alien && words.length >= 3) words.splice(Math.min(words.length - 1, 3), 0, alien)

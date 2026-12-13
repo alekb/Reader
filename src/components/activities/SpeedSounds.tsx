@@ -84,8 +84,8 @@ export function SpeedSounds({ items, knownGpcIds, knownTricky, onResult, onDone 
         correction={question.correction}
         instruction={question.instruction}
         columns={item.type === 'gpc' ? 2 : 1}
-        onAnswer={(correct, ms) => {
-          onResult({ kind: item.type, id: item.id, correct, ms, scheduled: !isRetest })
+        onAnswer={(correct, ms,picked,hints) => {
+          onResult({ picked,hints:hints,kind: item.type, id: item.id, correct, ms, scheduled: !isRetest })
           if (!correct) setQueue((q) => requeue(q, index))
         }}
         onDone={next}

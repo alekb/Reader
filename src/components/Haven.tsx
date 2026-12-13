@@ -14,6 +14,7 @@ export function Haven() {
   const p = useProgress((s) => s.progress)!
   const update = useProgress((s) => s.decorate)
   const stories = useProgress((s) => s.sessions).filter((s) => s.completed && s.steps?.some((k) => k.kind === 'sentences' && k.correct > 0))
+  const bookCount = stories.length + (p.tutor?.books.length ?? 0)
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<ReturnType<typeof createWorld> | null>(null)
   const [ready, setReady] = useState(false)
@@ -43,8 +44,8 @@ export function Haven() {
     }
   }, [])
   useEffect(() => {
-    if (ready) engine.current?.decorate(roofs[h.roof], h.trees, p.wordsRead, p.treasures.length, stories.length, h.pet)
-  }, [ready, h.roof, h.trees, h.pet, p.wordsRead, p.treasures.length, stories.length])
+    if (ready) engine.current?.decorate(roofs[h.roof], h.trees, p.wordsRead, p.treasures.length, bookCount, h.pet)
+  }, [ready, h.roof, h.trees, h.pet, p.wordsRead, p.treasures.length, bookCount])
   return (
     <Screen className="gap-4 px-4 pb-8">
       <TopBar title={p.childName + '’s island'} onBack={() => nav('/')} />
@@ -62,7 +63,7 @@ export function Haven() {
           </button>
         </div>
         <div className="p-3 text-center font-bold">
-          🏆 {p.treasures.length} treasures · 📚 {stories.length} story sessions
+          🏆 {p.treasures.length} treasures · 📚 {bookCount} books & story sessions
         </div>
       </div>
       <div className="tile flex-col gap-2 p-4">
