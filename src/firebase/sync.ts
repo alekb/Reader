@@ -1,3 +1,4 @@
+import {mergeMath} from '../math/engine'
 import {mergeTutor} from '../tutor/learning'
 /**
  * Cloud persistence: Firestore documents under users/{uid}.
@@ -44,6 +45,13 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
   const remote = remoteIn ? migrateProgress(remoteIn) : null
   if (!local) return remote
   if (!remote) return local
+  const math = local.math || remote.math ? mergeMath(local.math,remote.math) : undefined
+  // The shared XP total already includes each device's own math events. Add only
+  // missing awards from the common rolling window, once per submission key.
+  function combinedXp(p:Progress){
+    const seen = new Set(p.math?.events.map(e=>e.key))
+    return p.xp + (math?.events.reduce((n,e)=>seen.has(e.key)?n:n+e.xp,0) ?? 0)
+  }
   const base = remote.updatedAt > local.updatedAt ? remote : local
   const pick = remote.streak.lastDay > local.streak.lastDay ? remote.streak : local.streak.lastDay > remote.streak.lastDay ? local.streak : (remote.streak.count > local.streak.count ? remote.streak : local.streak)
   // A shield used on either device counts as used (never write undefined: Firestore rejects it).
@@ -51,9 +59,10 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
   const streak = shieldDay ? { ...pick, shieldDay } : pick
   return {
     ...base,
+    ...(math?{math}:{}),
     ...(local.tutor||remote.tutor?{tutor:mergeTutor(local.tutor,remote.tutor)}:{}),
     ...(local.haven||remote.haven?{haven:mergeHaven(local.haven,remote.haven)}:{}),
-    xp: Math.max(local.xp, remote.xp),
+    xp: Math.max(combinedXp(local), combinedXp(remote)),
     wordsRead: Math.max(local.wordsRead, remote.wordsRead),
     knownWords: maxMap(local.knownWords, remote.knownWords),
     gpcs: mergeItems(local.gpcs, remote.gpcs),
@@ -139,8 +148,25 @@ async function fetchSessions(db: Firestore, uid: string, id: string): Promise<Se
   return snap.docs.map((d) => d.data() as SessionLog)
 }
 
+// Reader 1.x pushes nested progress with merge:true, including unknown fields it
+// previously downloaded. Give each math revision its own key so a stale 1.x
+// write cannot replace a newer revision. Each 2.x transaction prunes old keys.
+type CloudProgress = Progress & {academyRevisions?:Record<string,{math:NonNullable<Progress['math']>,xp:number}>}
+function decodeProgress(raw:unknown){
+  const stored=migrateProgress(raw) as CloudProgress|null
+  if(!stored)return {progress:null,revision:0}
+  const {academyRevisions,...progress}=stored
+  const revision=Math.max(0,...Object.keys(academyRevisions??{}).map(Number).filter(Number.isSafeInteger))
+  const latest=academyRevisions?.[revision]
+  if(latest){
+    progress.math=latest.math
+    progress.xp=Math.max(progress.xp,latest.xp)
+  }
+  return {progress,revision}
+}
+
 function remoteChild(data: Record<string, unknown>, id: string, sessions: SessionLog[]): RemoteChild {
-  const progress = data.progress ? migrateProgress({ ...(data.progress as object), id }) : null
+  const progress = data.progress ? decodeProgress({ ...(data.progress as object), id }).progress : null
   return { progress, sessions, resetAt: Number(data.resetAt ?? 0) }
 }
 
@@ -186,16 +212,18 @@ export async function requireServer(db: Firestore, uid: string): Promise<void> {
 
 export async function pushChild(db: Firestore, uid: string, child: ChildRecord): Promise<void> {
   const { progress } = child
-  // Treasure claims only grow until clearChild deletes the progress document.
-  const payload = { ...progress, treasures: arrayUnion(...progress.treasures) }
-  const ref=childDoc(db,uid,progress.id)
-  if(progress.haven||progress.tutor){
-    await runTransaction(db,async tx=>{
-      const remote=(await tx.get(ref)).data()
-      if(remote?.resetAt>progress.createdAt)throw new Error('Child reset during sync')
-      tx.set(ref,{progress:{...payload,...(progress.haven?{haven:mergeHaven(progress.haven,remote?.progress?.haven)}:{}),...(progress.tutor?{tutor:mergeTutor(progress.tutor,remote?.progress?.tutor)}:{})},updatedAt:progress.updatedAt},{merge:true})
-    })
-  } else await setDoc(ref,{progress:payload,updatedAt:progress.updatedAt},{merge:true})
+  const ref = childDoc(db,uid,progress.id)
+  await runTransaction(db,async tx=>{
+    const remote = (await tx.get(ref)).data()
+    const removed = removedIds((await tx.get(removedDoc(db, uid))).data())
+    if (removed.includes(removalKey(progress)) || (remote?.resetAt ?? 0) > progress.createdAt)
+      throw new Error('Child removed or reset during sync')
+    const {progress:other,revision} = decodeProgress(remote?.progress)
+    const merged = other && !removed.includes(removalKey(other)) ? mergeProgress(progress,other)! : progress
+    const {math,...reading}=merged
+    const stored = math ? {...reading,academyRevisions:{[revision+1]:{math,xp:merged.xp}}} : reading
+    tx.set(ref,{progress:stored,updatedAt:merged.updatedAt},{mergeFields:['progress','updatedAt']})
+  })
   // Firestore batches are limited to 500 writes.
   const sessions = child.sessions.slice(-50)
   for (let i = 0; i < sessions.length; i += 400) {

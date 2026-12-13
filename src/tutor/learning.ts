@@ -19,6 +19,7 @@ export const labels: Record<string, string> = {
   fluency: 'Adult-confirmed reading',
   writing: 'Handwriting review',
   listening: 'Listening comprehension',
+  passage: 'Reading comprehension across subjects',
 }
 export function hintFor(target: string, pick: string) {
   const a = target.toLowerCase(),

@@ -1,3 +1,6 @@
+import {progressKey,upgradeStorage,discardBackup,forgetLearnerBackup,previousReading} from './upgrade'
+import {mergeProgress,mergeSessions} from '../firebase/sync'
+import {initial, type MathData} from '../math/engine'
 import {forgetApproval} from '../tutor/speech'
 import {empty,track,hintFor,type Tutor} from '../tutor/learning'
 import { create } from 'zustand'
@@ -80,6 +83,7 @@ interface ProgressState {
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
   decorate: (patch:Partial<NonNullable<Progress['haven']>>)=>void
+  updateMath: (change:(m:MathData)=>MathData)=>void
   study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
   tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
   collectTreasure: (id: number) => boolean
@@ -91,6 +95,7 @@ interface ProgressState {
   setDailyGoal: (min: number) => void
   /** Remove every child from this device. */
   clearDevice: () => void
+  recoverReading: () => void
   /** Replace every child with this set (after merging with the cloud). Keeps the same child playing when it is still there. */
   setChildren: (children: Record<string, ChildRecord>) => void
 }
@@ -145,6 +150,7 @@ export const useProgress = create<ProgressState>()(
         const cur = allChildren(s)[id]
         if (!cur) return
         const p = cur.progress
+        forgetLearnerBackup(id)
         forgetApproval(p)
         const fresh = { ...createProgress(p.childName, p.character, Date.now(), id), settings: p.settings, dailyGoalMin: p.dailyGoalMin }
         if (s.progress?.id === id) set({ progress: fresh, sessions: [], active: null, lastSummary: null, dirty: s.dirty + 1 })
@@ -154,6 +160,7 @@ export const useProgress = create<ProgressState>()(
       removeChild: (id) => {
         const s = get()
         const removed = allChildren(s)[id]
+        if(removed) forgetLearnerBackup(id)
         if(removed) forgetApproval(removed.progress)
         const others = { ...s.others }
         delete others[id]
@@ -289,6 +296,19 @@ export const useProgress = create<ProgressState>()(
         const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
         set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
       },
+      updateMath: (change) => {
+        const p=get().progress
+        if(!p)return
+        const current=p.math??initial
+        const math=change(current)
+        if(math===current)return
+        const last=math.events.at(-1)
+        const xp=last&&last.key!==current.events.at(-1)?.key?last.xp:0
+        const now=Date.now()
+        const next={...p,math,xp:p.xp+xp,updatedAt:now}
+        if(xp)next.unlockedParts=[...next.unlockedParts,...newlyUnlockedIds(next,now)]
+        set({progress:next,dirty:get().dirty+1})
+      },
       study: (...args)=>{
         const p=get().progress
         if(p)set({progress:track(p,...args),dirty:get().dirty+1})
@@ -348,13 +368,22 @@ export const useProgress = create<ProgressState>()(
         set({ progress: { ...p, dailyGoalMin: Math.max(5, Math.min(30, min)), updatedAt: Date.now() }, dirty: get().dirty + 1 })
       },
 
+      recoverReading: () => {
+        const s=get()
+        const saved=s.progress && previousReading(s.progress)
+        if(!saved || !s.progress)return
+        const progress=mergeProgress(s.progress,saved.progress)!
+        set({progress:{...progress,updatedAt:Date.now()},sessions:mergeSessions(s.sessions,saved.sessions).slice(-400),dirty:s.dirty+1})
+      },
       clearDevice: () => {
+        discardBackup()
         for(const child of Object.values(allChildren(get()))) forgetApproval(child.progress)
         set({ progress: null, sessions: [], others: {}, active: null, lastSummary: null, dirty: get().dirty + 1 })
       },
 
       setChildren: (children) => {
         const s = get()
+        for(const p of childList(s))if(children[p.id]?.progress.createdAt!==p.createdAt)forgetLearnerBackup(p.id)
         // Cap every child's local history like the one playing (the cloud keeps everything).
         const others = Object.fromEntries(Object.entries(children).map(([id, c]) => [id, { ...c, sessions: c.sessions.slice(-400) }]))
         // A parent in the middle of adding a child stays on the welcome screen.
@@ -374,32 +403,9 @@ export const useProgress = create<ProgressState>()(
       },
     }),
     {
-      name: 'reader-quest-progress',
-      version: 4,
-      // Never let a full or blocked localStorage crash the app.
-      storage: createJSONStorage(() => ({
-        getItem: (k: string) => {
-          try {
-            return localStorage.getItem(k)
-          } catch {
-            return null
-          }
-        },
-        setItem: (k: string, v: string) => {
-          try {
-            localStorage.setItem(k, v)
-          } catch {
-            /* quota exceeded or storage blocked: keep running in memory */
-          }
-        },
-        removeItem: (k: string) => {
-          try {
-            localStorage.removeItem(k)
-          } catch {
-            /* ignore */
-          }
-        },
-      })),
+      name: progressKey,
+      version: 5,
+      storage: createJSONStorage(() => upgradeStorage),
       partialize: (s) => ({ progress: s.progress, sessions: s.sessions, others: s.others, lastSummary: s.lastSummary }),
       migrate: (persisted) => {
         const st = persisted as { progress?: unknown; sessions?: SessionLog[]; others?: Record<string, ChildRecord>; lastSummary?: SessionSummary | null }

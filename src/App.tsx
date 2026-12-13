@@ -1,3 +1,4 @@
+import {MathKingdom} from './math/MathKingdom'
 import {Tutor} from './tutor/Tutor'
 import {Haven} from './components/Haven'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
@@ -33,6 +34,7 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<Home />} />
+            <Route path="/math" element={<MathKingdom key={JSON.stringify([progress.id,progress.createdAt])} />} />
             <Route path="/learn/:area?" element={<Tutor key={JSON.stringify([progress.id,progress.createdAt])} />} />
             <Route path="/haven" element={<Haven />} />
             <Route path="/play" element={<Lesson />} />

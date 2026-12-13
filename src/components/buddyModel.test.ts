@@ -31,3 +31,19 @@ it.each(CHARACTERS)('poses all nine costumes through evolution for $name', ({ ba
     }
   }
 })
+
+it('preserves distinct face and limb proportions in matching costumes', () => {
+  for (const skin of [null, ...PARTS.filter((p) => p.slot === 'skin').map((p) => p.id)]) {
+    const profiles = CHARACTERS.map(({ base }) => {
+      const model = buddyModel(base, { ...defaultLook(base), skin }, 1, 'idle')
+      const eye = model.eyes[0]
+      const proportions = [eye.position.x, eye.position.y, eye.scale.x, eye.scale.y, model.arms[0].scale.y]
+      model.pose(0)
+      const box = new Box3().setFromObject(model.root, true)
+      expect(Math.max(-box.min.x, box.max.x, -box.min.y, box.max.y), base).toBeLessThan(102)
+      model.dispose()
+      return proportions.join('/')
+    })
+    expect(new Set(profiles).size, skin ?? 'classic').toBe(CHARACTERS.length)
+  }
+})

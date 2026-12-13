@@ -124,7 +124,7 @@ public class ReadingVoicePlugin extends Plugin {
         ui.post(() -> {
             try {
                 android.print.PrintManager printer = getContext().getSystemService(android.print.PrintManager.class);
-                printer.print("Reader Quest", getBridge().getWebView().createPrintDocumentAdapter("Reading report"), null);
+                printer.print("Quest Academy", getBridge().getWebView().createPrintDocumentAdapter("Reading report"), null);
                 call.resolve();
             } catch (RuntimeException unavailable) { call.reject("Printing unavailable"); }
         });

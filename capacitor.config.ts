@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.readerquest.app',
-  appName: 'Reader Quest',
+  appName: 'Quest Academy',
   webDir: 'dist',
   android: {
     allowMixedContent: false,

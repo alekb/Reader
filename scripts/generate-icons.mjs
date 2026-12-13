@@ -11,33 +11,22 @@
  *   public/icons/store-icon-512.png (full-bleed square for the Play Store listing)
  *   android/app/src/main/res/drawable/splash.xml (gradient + centred launcher icon, a few hundred bytes)
  */
-import { createServer } from 'vite'
 import { chromium } from 'playwright'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const server = await createServer({ server: { middlewareMode: true }, logLevel: 'error', appType: 'custom' })
-const { Character } = await server.ssrLoadModule('/src/components/Character.tsx')
-const { defaultLook } = await server.ssrLoadModule('/src/content/parts.ts')
-await server.close()
+const BG_TOP = '#44d7cc'
+const BG_BOTTOM = '#4531ae'
 
-const BG_TOP = '#7dd3fc'
-const BG_BOTTOM = '#2563eb'
-
-function buddy(base, { x, y, size, view }) {
-  return renderToStaticMarkup(createElement(Character, { base, look: defaultLook(base), level: 1, mood: 'happy', size: 200 }))
-    .replace(/<svg[^>]*?>/, `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${view}" overflow="visible">`)
-    .replace(/ class="[^"]*"/g, '')
-}
+// Render a stable vector even when the in-game buddy uses a WebGL canvas.
+const ember = fs.readFileSync(new URL('./ember.svg', import.meta.url),'utf8').trim()
 function book(cx, cy, w) {
   const h = w * 0.42
   return `<g transform="translate(${cx} ${cy})">
     <path d="M${-w / 2} ${-h / 2} q ${w / 4} -${h * 0.25} ${w / 2} 0 v ${h} q -${w / 4} -${h * 0.25} -${w / 2} 0 z" fill="#ffffff" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round"/>
     <path d="M0 ${-h / 2} q ${w / 4} -${h * 0.25} ${w / 2} 0 v ${h} q -${w / 4} -${h * 0.25} -${w / 2} 0 z" fill="#ffffff" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round"/>
-    <path d="M${-w * 0.4} ${-h * 0.18} q ${w * 0.15} -${h * 0.1} ${w * 0.32} 0 M${-w * 0.4} ${h * 0.08} q ${w * 0.15} -${h * 0.1} ${w * 0.32} 0" stroke="#c4b5fd" stroke-width="9" fill="none" stroke-linecap="round"/>
-    <text x="${w * 0.25}" y="${h * 0.22}" font-family="Andika, Arial Rounded MT Bold, Arial, sans-serif" font-weight="700" font-size="${h * 0.62}" text-anchor="middle" fill="#6d28d9">a</text>
+    <text x="${-w * .25}" y="${h * .23}" font-family="Arial, sans-serif" font-weight="900" font-size="${h * .74}" text-anchor="middle" fill="#6d28d9">A</text>
+    <path d="M45 0 H119 M82 -37 V37" stroke="#008778" stroke-width="21" stroke-linecap="round"/>
   </g>`
 }
 const sparkle = (x, y, s, c = '#fde047') =>
@@ -47,7 +36,7 @@ const sparkle = (x, y, s, c = '#fde047') =>
 const background = () =>
   `<defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${BG_TOP}"/><stop offset="1" stop-color="${BG_BOTTOM}"/></linearGradient></defs><rect width="512" height="512" fill="url(#bg)"/>`
 /** The artwork layer (512 box): Ember over a book, plus sparkles. */
-const artwork = () => sparkle(420, 90, 30) + sparkle(80, 110, 20) + buddy('dragon', { x: 66, y: 30, size: 380, view: '28 10 144 144' }) + book(256, 400, 330)
+const artwork = () => sparkle(420, 90, 30) + sparkle(80, 110, 20) + ember + book(256, 400, 330)
 /** Artwork scaled about the centre (for adaptive/maskable safe zones). */
 const scaled = (s) => `<g transform="translate(256 256) scale(${s}) translate(-256 -256)">${artwork()}</g>`
 

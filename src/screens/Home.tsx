@@ -65,7 +65,7 @@ export function Home() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-bold uppercase text-ink/50">
-              Reader Quest
+              Quest Academy
             </div>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-extrabold text-grape">{progress.childName}</div>
@@ -110,13 +110,15 @@ export function Home() {
         }}
         className="btn btn-primary w-full py-6 text-4xl"
       >
-        ▶ Play <span className="text-base">{island.title}</span>
+        ▶ Play · Reading <span className="text-base">{island.title}</span>
       </button>
-      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/learn')}>📖 Learning worlds · Books & practice</button>
+      <button className="math-entry" onClick={()=>{warmUp();nav('/math')}}><span aria-hidden>🏰</span><div>Math Kingdom<small>{progress.math?.run&&!progress.math.run.closed?'Continue your adventure':progress.math?.assessed?'Your next math mission':'Discover your starting point'}</small></div>›</button>
+      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/learn')}>📖 Reading Realm · Books & practice</button>
+      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/math?view=course')}>📚 Reading &amp; math · Browse by grade</button>
       <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/haven')}>🏡 My island · Pets & decorations</button>
       <div className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-2 text-sm font-bold text-ink/60">
         <span>
-          Today: {todayMin} / {progress.dailyGoalMin} min
+          Reading today: {todayMin} / {progress.dailyGoalMin} min
         </span>
         <span>{goalDone ? '✅ Goal done!' : eggReady ? '🥚 Egg waiting!' : '⏳ Keep going'}</span>
       </div>
