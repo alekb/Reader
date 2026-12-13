@@ -57,6 +57,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
     unlockedParts: [...new Set([...local.unlockedParts, ...remote.unlockedParts])],
     spinsUsed: [...new Set([...local.spinsUsed, ...remote.spinsUsed])],
     writtenGpcs: [...new Set([...local.writtenGpcs, ...remote.writtenGpcs])],
+    treasures: [...new Set([...(local.treasures ?? []), ...(remote.treasures ?? [])])].sort((a, b) => a - b),
     stickers: [...new Set([...local.stickers, ...remote.stickers])],
     lastEggDay: local.lastEggDay > remote.lastEggDay ? local.lastEggDay : remote.lastEggDay,
     streak,
@@ -177,7 +178,9 @@ export async function requireServer(db: Firestore, uid: string): Promise<void> {
 
 export async function pushChild(db: Firestore, uid: string, child: ChildRecord): Promise<void> {
   const { progress } = child
-  await setDoc(childDoc(db, uid, progress.id), { progress, updatedAt: progress.updatedAt }, { merge: true })
+  // Treasure claims only grow until clearChild deletes the progress document.
+  const payload = { ...progress, treasures: arrayUnion(...progress.treasures) }
+  await setDoc(childDoc(db, uid, progress.id), { progress: payload, updatedAt: progress.updatedAt }, { merge: true })
   // Firestore batches are limited to 500 writes.
   const sessions = child.sessions.slice(-50)
   for (let i = 0; i < sessions.length; i += 400) {

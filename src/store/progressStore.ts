@@ -77,6 +77,7 @@ interface ProgressState {
   setPaint: (target: 'hat' | 'outfit', paintId: string | null) => void
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
+  collectTreasure: (id: number) => boolean
   hatchEgg: () => string | null
   /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
   spinSkinWheel: () => string | null
@@ -272,6 +273,13 @@ export const useProgress = create<ProgressState>()(
         const wanted = `color-${base}-${tier}`
         const color = p.unlockedParts.includes(wanted) ? wanted : `color-${base}-classic`
         set({ progress: { ...p, character: base, look: { ...p.look, color }, updatedAt: Date.now() }, dirty: get().dirty + 1 })
+      },
+
+      collectTreasure: (id) => {
+        const p = get().progress
+        if (!p || !p.completedGroups.includes(id) || p.treasures.includes(id)) return false
+        set({ progress: { ...p, treasures: [...p.treasures, id], updatedAt: Date.now() }, dirty: get().dirty + 1 })
+        return true
       },
 
       hatchEgg: () => {

@@ -162,7 +162,7 @@ export function Lesson() {
         right={<div className="text-sm font-bold text-ink/50">{stepIndex + 1}/{total - 1}</div>}
       />
       <FloatingStars amount={starAmount} trigger={starTrigger} />
-      {body}
+      <div className="step-arrival flex flex-1 flex-col" key={stepIndex}>{body}</div>
       {confirmExit && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/50 p-6" onClick={() => setConfirmExit(false)}>
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>

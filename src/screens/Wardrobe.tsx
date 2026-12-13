@@ -52,8 +52,9 @@ export function Wardrobe() {
   return (
     <Screen className="gap-4 px-4 pb-10">
       <TopBar title="Looks" onBack={() => nav('/')} />
-      <div className="flex flex-col items-center">
+      <div className="fitting-room flex flex-col items-center">
         <Character base={progress.character} look={progress.look} level={lp.level} mood="happy" size={170} />
+        <span className="text-xs font-bold text-grape">Drag to turn</span>
         <div className="mt-1 rounded-full bg-white px-3 py-1 text-sm font-extrabold text-grape shadow">
           Level {lp.level} · {levelName(lp.level)}
         </div>

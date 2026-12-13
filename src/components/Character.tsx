@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, useRef } from 'react'
 import type { CharacterBase } from '../content/characters'
 import { PAINT_BY_ID, SKIN_HIDES_HAT, colorOf, defaultLook, kindOf } from '../content/parts'
 import type { Look, Paint } from '../content/parts'
@@ -18,10 +18,34 @@ interface Props {
   className?: string
 }
 
+export function Character(props: Props) {
+  const { size = 160, level = 1, mood = 'idle', className = '' } = props
+  const base = Object.hasOwn(GEO, props.base) ? props.base : 'robot'
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [ready, setReady] = useState(false)
+  const look = JSON.stringify(props.look ?? defaultLook(base))
+  useEffect(() => {
+    let active = true
+    let release: (() => void) | undefined
+    import('./buddyRenderer').then(({ mountBuddy }) => {
+      if (!active || !canvas.current) return
+      release = mountBuddy(canvas.current, setReady, base, JSON.parse(look), level, mood)
+    }).catch(() => { if (active) setReady(false) })
+    return () => { active = false; release?.() }
+  }, [base, look, level, mood, size])
+  const pixels = Math.min(size * 2, 432)
+  return (
+    <span className={`buddy ${className}`} style={{ width: size, aspectRatio: 1 }}>
+      {!ready && <ClassicCharacter {...props} className="" />}
+      <canvas ref={canvas} width={pixels} height={pixels} hidden={!ready} role="img" aria-label={`${base} buddy`} />
+    </span>
+  )
+}
+
 const INK = '#1e1b4b'
 
 /** The five mascots, drawn in SVG. Parts are layered: back aura → back outfit → body (+level features, with the skin worked into it) → face → outfit → skin extras → hat → front aura. */
-export function Character({ base: savedBase, look, level = 1, mood = 'idle', size = 160, className = '' }: Props) {
+function ClassicCharacter({ base: savedBase, look, level = 1, mood = 'idle', size = 160, className = '' }: Props) {
   // A buddy added by a newer version of the app (synced from another device) is drawn as Bolt.
   const base: CharacterBase = Object.hasOwn(GEO, savedBase) ? savedBase : 'robot'
   const lk = look ?? defaultLook(base)

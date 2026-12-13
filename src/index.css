@@ -144,3 +144,88 @@ body {
 
 .safe-top { padding-top: env(safe-area-inset-top); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* The plinth sits below the model and stays still as the buddy turns. */
+.buddy { position: relative; display: inline-block; flex: none; max-width: 100%; isolation: isolate; }
+.buddy canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.buddy::before {
+  content: ''; position: absolute; inset: 81% 12% 3%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(ellipse, #37247788, #9282ef66 49%, #effeff 65%, #83e9ff 70%);
+  box-shadow: 0 3px #6457d5, 0 6px 9px #38207c42;
+}
+body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%), linear-gradient(#c8edff, #eee6ff 58%, #fff2cb) fixed; }
+.btn-primary { background: linear-gradient(#9753ff,#6323d4); box-shadow: inset 0 2px #ffffff69,0 6px #441698,0 12px 20px #5723bb33; }
+.tile:not([class*="ring-"]) { box-shadow: inset 0 2px #ffffff96,0 4px #45308a33,0 9px 16px #56359319; }
+.buddy-grid > :nth-child(4) { grid-column-start: 2; }
+.buddy-grid [aria-pressed=true] { background: linear-gradient(#fff9cc,#ffda74); transform: translateY(-4px); }
+.fitting-room {
+  background: radial-gradient(ellipse at 50% 35%, white 12%, #def5ff 44%, #c6c7ff);
+  border-radius: 32px; padding: 10px; box-shadow: inset 0 3px 8px #6964d140, 0 2px white;
+}
+.fitting-room canvas { cursor: grab; }
+.fitting-room canvas:active { cursor: grabbing; }
+.victory {
+  position: relative; isolation: isolate; overflow: hidden; width: 100%;
+  display: grid; justify-items: center; padding: 12px 0 18px;
+  color: white; text-shadow: 0 3px #36208d; border-radius: 36px;
+  background: radial-gradient(ellipse, #6be2ff, #7556fa 56%, #382088);
+  box-shadow: inset 0 2px 0 #ffffff73, 0 6px #332377, 0 12px 22px #38207840;
+}
+.victory::before {
+  content: ''; position: absolute; inset: -60%; z-index: -1;
+  background: repeating-conic-gradient(#ffffff20 0deg 9deg, transparent 10deg 23deg);
+  animation: rays 24s linear infinite;
+}
+.prize-stars { display: flex; gap: 18px; font: bold 32px/1.4 system-ui; color: #ffec77; text-shadow: 0 3px #e68916,0 0 14px #ffcc42; }
+.prize-stars span:nth-child(2) { scale: 1.4; }
+.prize-stars span:not(:nth-child(2)) { translate: 0 16px; }
+.prize-stats > *, .prize-stars span, .victory .buddy { animation: prize-in .55s cubic-bezier(.22,1.5,.46,1) backwards; }
+.prize-stats > * { box-shadow: 0 4px #b8b2ef,0 8px 18px #47269918; }
+.prize-stats > :first-child { background: linear-gradient(#fff8cd,#ffd461); animation-delay: .26s; }
+.prize-stats > :nth-child(2), .prize-stars :nth-child(2) { animation-delay: .38s; }
+.prize-stats > :nth-child(3), .prize-stars :nth-child(3) { animation-delay: .5s; }
+.prize-egg {
+  height: 88px; width: 70px; margin: 8px; border-radius: 50% 50% 47% 47% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 30% 23%, white,transparent 20%), radial-gradient(circle at 70% 36%,gold 9%,transparent 10%),radial-gradient(circle at 23% 65%,gold 12%,transparent 13%),linear-gradient(130deg,#aafaff,#7362ff 62%,#822bcc);
+  box-shadow: inset -6px -7px 9px #33235766,inset 4px 4px 7px white,0 6px 12px #45279655;
+}
+.prize-sticker { filter: drop-shadow(0 5px 0 white) drop-shadow(0 8px 8px #7741c958); }
+.star-reward { z-index: 10; background: #432395; color: #ffed79; padding: 6px 18px; border-radius: 40px; box-shadow: 0 4px #2e1376,0 0 18px #ffc92899; }
+.quest-screen, .step-arrival { animation: arrive .32s ease-out; }
+@keyframes arrive { from { opacity: .2; transform: perspective(800px) translateZ(-35px) translateY(12px); } }
+@keyframes rays { to { transform: rotate(360deg); } }
+@keyframes prize-in { from { opacity: 0; transform: perspective(500px) rotateY(-65deg) scale(.5); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .confetti { display: none; }
+}
+
+.fitting-room:has(canvas[hidden]) > span.text-xs { display: none; }
+
+.world { margin-top: 10px; background: white; border-radius: 28px; overflow: hidden; box-shadow: 0 5px #463f9530,0 12px 22px #473d8f20; }
+.seascape { position: relative; aspect-ratio: 3/2; background: linear-gradient(#509dff,#c1f6ff 48%,#27c6d4 56%,#146fc6); touch-action: pan-y; }
+.seascape > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.island-buddy { position: absolute; width: 37%; bottom: 42%; left: 28%; animation: land .5s ease-out backwards; }
+.island-buddy button { width: 100%; }
+.island-buddy button > div { width: 100%; display: flex; justify-content: center; }
+.island-buddy .buddy::before { background: #3e286244; box-shadow: none; filter: blur(2px); }
+.island-buddy svg, .buddy > svg { width: 100%; height: auto; }
+.island-fallback { position: absolute; inset: 34% 0 auto; text-align: center; font-size: 72px; }
+.port,.starboard,.island-count,.chest-target { position: absolute; background: #ffffffed; box-shadow: 0 3px #20368555; border-radius: 24px; color: #39257c; font-weight: 900; }
+.port,.starboard { top: 42%; width: 44px; height: 44px; font: bold 36px/1 system-ui; }
+.port { left: 2%; }
+.starboard { right: 2%; }
+.seascape button:disabled { opacity: .45; }
+.island-count { top: 5%; left: 4%; font-size: 12px; padding: 3px 10px; }
+.chest-target { left: 61%; top: 57%; min-height: 44px; padding: 4px 10px; background: #ffe369; }
+.island-info,.crystals { text-align: center; font-size: 14px; font-weight: 800; }
+.island-info { padding: 6px 8px; }
+.island-info select { max-width: 100%; font: inherit; font-size: 20px; color: #46229f; text-align: center; }
+.island-info button { background: #fff2b6; padding: 5px 10px; border-radius: 18px; margin-top: 3px; }
+.crystals { background: #f2efff; color: #5431a6; }
+.crystals summary { padding: 6px; cursor: pointer; }
+.crystals button span { display: grid; place-content: center; aspect-ratio: 1; clip-path: polygon(50% 0,98% 30%,84% 80%,50% 100%,16% 80%,2% 30%); color: #1e1b4b; }
+.treasure-reveal { display: inline-block; animation: prize-in .55s ease-out; }
+@keyframes land { from { transform: translateY(-25%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .star-reward { animation: none; } }
+.island-count, .island-fallback { pointer-events: none; }

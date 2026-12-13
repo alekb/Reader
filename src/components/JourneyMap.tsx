@@ -1,74 +1,165 @@
-import { Character } from './Character'
-import type { CharacterBase } from '../content/characters'
-import type { GpcGroup } from '../content/gpcs'
-import type { Look } from '../content/parts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { GROUPS } from '../content/gpcs'
+import { useProgress } from '../store/progressStore'
+import { sfx } from '../speech/sfx'
+import type { createWorld } from './islandWorld'
 
-interface Props {
-  groups: GpcGroup[]
-  completed: number[]
-  current: number
-  /** Sounds learnt per island id. */
-  learnt: (g: GpcGroup) => number
-  buddy: { base: CharacterBase; look: Look; level: number }
-}
+export function JourneyMap({ children, arrival }: { children: ReactNode; arrival?: number }) {
+  const p = useProgress((s) => s.progress)!
+  const collect = useProgress((s) => s.collectTreasure)
+  const current = Math.max(
+    0,
+    GROUPS.findIndex((g) => g.id === p.currentGroup),
+  )
+  const [index, setIndex] = useState(current)
+  const [landed, setLanded] = useState<number | null>(null)
+  const [ready, setReady] = useState(false)
+  const flying = ready && landed !== index
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const engine = useRef<ReturnType<typeof createWorld> | null>(null)
+  const previous = GROUPS.findIndex((g) => g.id === arrival)
+  const start = useRef(previous < 0 ? current : previous === current ? current - 0.64 : previous)
+  const down = useRef<{ x: number; id: number } | null>(null)
+  const g = GROUPS[index]
+  const done = p.completedGroups.includes(g.id)
+  const opened = p.treasures.includes(g.id)
+  const waiting = GROUPS.findIndex((group) => p.completedGroups.includes(group.id) && !p.treasures.includes(group.id))
+  const here = index === current
+  const sounds = g.gpcIds.filter((id) => p.gpcs[id]).length
 
-// The map is laid out in a 360-wide box that scales with the screen, so the path and the islands stay aligned.
-const W = 360
-const ROW = 118
-const TOP = 52
-/** Islands snake left → middle → right → middle. */
-const XS = [0.22, 0.5, 0.78, 0.5]
-
-/** The islands as a winding path: the stretch already travelled is drawn solid, the buddy stands on the current island. */
-export function JourneyMap({ groups, completed, current, learnt, buddy }: Props) {
-  const pts = groups.map((_, i) => ({ x: XS[i % XS.length] * W, y: TOP + i * ROW }))
-  const h = TOP + (groups.length - 1) * ROW + 70
-  const at = Math.max(0, groups.findIndex((g) => g.id === current))
-  const curve = (from: number, to: number) =>
-    pts.slice(from, to + 1).reduce((d, p, i, a) => (i === 0 ? `M${p.x} ${p.y}` : `${d} C${a[i - 1].x} ${a[i - 1].y + ROW / 2}, ${p.x} ${p.y - ROW / 2}, ${p.x} ${p.y}`), '')
-
+  useEffect(() => {
+    const el = canvas.current!
+    let active = true
+    const lost = (event: Event) => {
+      event.preventDefault()
+      setReady(false)
+    }
+    const restored = () => setReady(true)
+    el.addEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    import('./islandWorld')
+      .then(({ createWorld }) => {
+        if (!active) return
+        engine.current = createWorld(el, start.current, setLanded)
+        setReady(true)
+      })
+      .catch(() => {
+        if (active) setReady(false)
+      })
+    return () => {
+      active = false
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+      engine.current?.dispose()
+      engine.current = null
+    }
+  }, [])
+  useEffect(() => {
+    if (ready) engine.current?.focus(index, p.treasures)
+  }, [index, ready, p.treasures])
+  function visit(i: number) {
+    if (i < 0 || i >= GROUPS.length || i === index) return
+    sfx.pop()
+    setLanded(null)
+    setIndex(i)
+  }
+  function open() {
+    if (!flying && collect(g.id)) sfx.unlock()
+  }
   return (
-    <div className="relative w-full" style={{ aspectRatio: `${W} / ${h}` }}>
-      <svg viewBox={`0 0 ${W} ${h}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <path d={curve(at, groups.length - 1)} fill="none" stroke="#1e1b4b" strokeOpacity={0.18} strokeWidth={6} strokeDasharray="2 14" strokeLinecap="round" />
-        {at > 0 && <path d={curve(0, at)} fill="none" stroke="#7c3aed" strokeWidth={8} strokeLinecap="round" />}
-      </svg>
-      <ol className="absolute inset-0" aria-label="Your journey">
-        {groups.map((g, i) => {
-          const done = completed.includes(g.id)
-          const here = g.id === current
-          const locked = !done && !here
-          const p = pts[i]
-          const buddyRight = p.x <= W / 2
-          return (
-            <li
-              key={g.id}
-              className="absolute flex w-32 -translate-x-1/2 -translate-y-8 flex-col items-center text-center"
-              style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / h) * 100}%` }}
-              aria-label={`${g.title}: ${done ? 'done' : here ? 'you are here' : 'locked'}`}
+    <section aria-label="Your journey" className="world">
+      <div
+        className="seascape"
+        onPointerDown={(e) => {
+          if (e.target !== canvas.current || !e.isPrimary || e.button !== 0) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          down.current = { x: e.clientX, id: e.pointerId }
+        }}
+        onPointerCancel={(e) => {
+          if (down.current?.id === e.pointerId) down.current = null
+        }}
+        onPointerUp={(e) => {
+          if (down.current?.id !== e.pointerId) return
+          const delta = e.clientX - down.current.x
+          down.current = null
+          if (Math.abs(delta) > 55) visit(index - Math.sign(delta))
+        }}
+      >
+        <canvas ref={canvas} aria-hidden="true" style={{ opacity: ready ? 1 : 0 }} />
+        {!ready && (
+          <div className="island-fallback" aria-hidden="true">
+            {g.theme.emoji}
+          </div>
+        )}
+        {here && !flying && (
+          <div key={index} className="island-buddy">
+            {children}
+          </div>
+        )}
+        <button className="port" disabled={!index} aria-label="Previous island" onClick={() => visit(index - 1)}>
+          ‹
+        </button>
+        <button className="starboard" disabled={index === GROUPS.length - 1} aria-label="Next island" onClick={() => visit(index + 1)}>
+          ›
+        </button>
+        <div className="island-count">
+          {index + 1} / {GROUPS.length}
+        </div>
+        {done && !opened && !flying && (
+          <button className="chest-target" onClick={open} aria-label="Collect island treasure">
+            Open!
+          </button>
+        )}
+      </div>
+      <div className="island-info">
+        <select aria-label="Explore islands" value={index} onChange={(e) => visit(Number(e.target.value))}>
+          {GROUPS.map((island, i) => (
+            <option key={island.id} value={i}>
+              {island.theme.emoji} {island.title}{' '}
+              {p.treasures.includes(island.id) ? '💎' : p.completedGroups.includes(island.id) ? '🎁' : i === current ? '★' : '🔒'}
+            </option>
+          ))}
+        </select>
+        <div aria-live="polite">
+          {flying ? (
+            `Flying to ${g.title}…`
+          ) : opened ? (
+            <span className="treasure-reveal" key={g.id}>
+              💎 {g.title} crystal collected!
+            </span>
+          ) : done ? (
+            <button onClick={open}>🎁 Open treasure chest</button>
+          ) : here ? (
+            g.gpcIds.length ? (
+              `${sounds} / ${g.gpcIds.length} sounds · Finish to open the chest`
+            ) : (
+              g.tagline
+            )
+          ) : (
+            <>🔒 {g.tagline}</>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {!here && <button onClick={() => visit(current)}>↩ Back to {GROUPS[current].title}</button>}
+          {waiting >= 0 && waiting !== index && <button onClick={() => visit(waiting)}>🎁 Find treasure</button>}
+        </div>
+      </div>
+      <details className="crystals">
+        <summary>
+          💎 My crystals · {p.treasures.length} / {GROUPS.length}
+        </summary>
+        <div className="grid grid-cols-8 gap-1 p-2">
+          {GROUPS.map((group, i) => (
+            <button
+              key={group.id}
+              aria-label={group.title + (p.treasures.includes(group.id) ? ' crystal' : ' empty slot')}
+              onClick={() => visit(i)}
             >
-              <div
-                className={`relative flex h-16 w-16 items-center justify-center rounded-full text-4xl shadow ${here ? 'ring-4 ring-grape' : ''} ${locked ? 'bg-white opacity-60 grayscale' : ''}`}
-                style={locked ? undefined : { background: g.theme.color }}
-              >
-                {locked ? '🔒' : g.theme.emoji}
-                {done && <span className="absolute -right-1 -top-1 text-xl">✅</span>}
-              </div>
-              <div className={`mt-1 rounded-full bg-cream/90 px-2 text-sm font-extrabold leading-tight ${locked ? 'text-ink/40' : ''}`}>{g.title}</div>
-              {here && g.gpcIds.length > 0 && (
-                <div className="text-xs font-extrabold text-grape">
-                  {learnt(g)}/{g.gpcIds.length} sounds
-                </div>
-              )}
-              {here && (
-                <div className={`pointer-events-none absolute top-0 ${buddyRight ? 'left-[5.5rem]' : 'right-[5.5rem]'}`}>
-                  <Character base={buddy.base} look={buddy.look} level={buddy.level} size={64} />
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
-    </div>
+              <span style={{ background: p.treasures.includes(group.id) ? group.theme.color : '#cbcde2' }}>{i + 1}</span>
+            </button>
+          ))}
+        </div>
+      </details>
+    </section>
   )
 }
