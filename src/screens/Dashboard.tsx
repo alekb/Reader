@@ -650,7 +650,7 @@ function ReminderCard() {
             />
           </label>
           <div className="text-sm text-ink/60">A notification at this time each day. It is skipped on days when every child on this device has already reached their daily goal.</div>
-          {denied && <div className="mt-1 text-sm font-bold text-rose-600">Notifications are turned off for Reader Quest. Allow them in the phone's Settings → Apps → Reader Quest → Notifications.</div>}
+          {denied && <div className="mt-1 text-sm font-bold text-rose-600">Notifications are turned off for Quest Academy. Allow them in the phone's Settings → Apps → Quest Academy → Notifications.</div>}
         </>
       ) : (
         <div className="text-sm text-ink/60">Daily reminders work in the Android app.</div>

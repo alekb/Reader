@@ -23,7 +23,7 @@ export function Onboarding() {
 
   return (
     <Screen className="items-center gap-5 px-5 pb-10 pt-10">
-      <div className="text-5xl font-extrabold text-grape">Reader Quest</div>
+      <div className="text-5xl font-extrabold text-grape">Quest Academy</div>
       <div className="text-center text-lg font-bold text-ink/60">Pick your buddy and let's go!</div>
       <div className="buddy-grid grid w-full grid-cols-6 gap-3">
         {CHARACTERS.map((c) => (
@@ -73,6 +73,13 @@ export function Onboarding() {
         warmUp()
         nav('/learn/placement',{replace:true})
       }}>🧭 Find your starting island · optional</button>
+      <button className="tile w-full p-3 font-bold" disabled={!base} onClick={()=>{
+        if(!base)return
+        setup(name,base)
+        markPicked()
+        warmUp()
+        nav('/math',{replace:true})
+      }}>🏰 Start with math</button>
       {otherCount > 0 && (
         <button onClick={() => nav('/who')} className="text-center text-sm font-bold text-grape underline">
           Back to the other children

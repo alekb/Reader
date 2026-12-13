@@ -1,3 +1,4 @@
+import {begin,initial,next,respond} from '../math/engine'
 /**
  * Cloud sync against the Firebase emulators, security rules included. Skipped
  * unless the emulators are running:
@@ -121,6 +122,23 @@ describe.skipIf(!host || !authHost)('cloud sync with several children (emulator)
     await pushChild(a.db, a.uid, first)
     const synced = (await fetchRemote(a.db, a.uid)).children.tutor.progress?.tutor
     expect(synced?.events.map((e) => e.item).sort()).toEqual(['ship', 'tap'])
+  })
+
+  it('merges math attempts from two devices and keeps the later paused run', async () => {
+    const original = child('Sam', 'math')
+    function attempt(start: number, focus: string) {
+      const run = begin(initial, 'lesson', focus, start)
+      const task = next(run)
+      const math = respond(run, task.key, task.question.answer, false, 800, start + 1)
+      return { ...original, progress: { ...original.progress, math } }
+    }
+    const older = attempt(200, 'sum')
+    await pushChild(a.db, a.uid, older)
+    await pushChild(a.db, a.uid, attempt(300, 'array'))
+    await pushChild(a.db, a.uid, older)
+    const math = (await fetchRemote(a.db, a.uid)).children.math.progress?.math
+    expect(math?.run?.focus).toBe('array')
+    expect(math?.events.map(e => e.id)).toEqual(['sum', 'array'])
   })
 
   it('deleting the account removes every child', async () => {

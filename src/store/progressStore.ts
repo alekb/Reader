@@ -1,3 +1,4 @@
+import {initial, type MathData} from '../math/engine'
 import {forgetApproval} from '../tutor/speech'
 import {empty,track,hintFor,type Tutor} from '../tutor/learning'
 import { create } from 'zustand'
@@ -80,6 +81,7 @@ interface ProgressState {
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
   decorate: (patch:Partial<NonNullable<Progress['haven']>>)=>void
+  updateMath: (change:(m:MathData)=>MathData)=>void
   study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
   tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
   collectTreasure: (id: number) => boolean
@@ -288,6 +290,19 @@ export const useProgress = create<ProgressState>()(
         if(!p)return
         const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
         set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
+      },
+      updateMath: (change) => {
+        const p=get().progress
+        if(!p)return
+        const current=p.math??initial
+        const math=change(current)
+        if(math===current)return
+        const last=math.events.at(-1)
+        const xp=last&&last.key!==current.events.at(-1)?.key?last.xp:0
+        const now=Date.now()
+        const next={...p,math,xp:p.xp+xp,updatedAt:now}
+        if(xp)next.unlockedParts=[...next.unlockedParts,...newlyUnlockedIds(next,now)]
+        set({progress:next,dirty:get().dirty+1})
       },
       study: (...args)=>{
         const p=get().progress

@@ -44,6 +44,7 @@ export interface Progress {
   writtenGpcs: string[]
   /** Sticker ids collected from the daily surprise egg. */
   haven?: {roof:number; trees:number; pet:number; hatched?:number[]; changedAt?:number}
+  math?: import('../math/engine').MathData
   tutor?: import('../tutor/learning').Tutor
   treasures: number[]
   stickers: string[]

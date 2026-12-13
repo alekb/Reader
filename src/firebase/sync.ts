@@ -1,3 +1,4 @@
+import {mergeMath} from '../math/engine'
 import {mergeTutor} from '../tutor/learning'
 /**
  * Cloud persistence: Firestore documents under users/{uid}.
@@ -51,6 +52,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
   const streak = shieldDay ? { ...pick, shieldDay } : pick
   return {
     ...base,
+    ...(local.math||remote.math?{math:mergeMath(local.math,remote.math)}:{}),
     ...(local.tutor||remote.tutor?{tutor:mergeTutor(local.tutor,remote.tutor)}:{}),
     ...(local.haven||remote.haven?{haven:mergeHaven(local.haven,remote.haven)}:{}),
     xp: Math.max(local.xp, remote.xp),
@@ -189,11 +191,11 @@ export async function pushChild(db: Firestore, uid: string, child: ChildRecord):
   // Treasure claims only grow until clearChild deletes the progress document.
   const payload = { ...progress, treasures: arrayUnion(...progress.treasures) }
   const ref=childDoc(db,uid,progress.id)
-  if(progress.haven||progress.tutor){
+  if(progress.math||progress.haven||progress.tutor){
     await runTransaction(db,async tx=>{
       const remote=(await tx.get(ref)).data()
       if(remote?.resetAt>progress.createdAt)throw new Error('Child reset during sync')
-      tx.set(ref,{progress:{...payload,...(progress.haven?{haven:mergeHaven(progress.haven,remote?.progress?.haven)}:{}),...(progress.tutor?{tutor:mergeTutor(progress.tutor,remote?.progress?.tutor)}:{})},updatedAt:progress.updatedAt},{merge:true})
+      tx.set(ref,{progress:{...payload,...(progress.math?{math:mergeMath(progress.math,remote?.progress?.math)}:{}),...(progress.haven?{haven:mergeHaven(progress.haven,remote?.progress?.haven)}:{}),...(progress.tutor?{tutor:mergeTutor(progress.tutor,remote?.progress?.tutor)}:{})},updatedAt:progress.updatedAt},{merge:true})
     })
   } else await setDoc(ref,{progress:payload,updatedAt:progress.updatedAt},{merge:true})
   // Firestore batches are limited to 500 writes.

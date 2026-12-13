@@ -52,7 +52,7 @@ const part = (slot: Slot, id: string, name: string, icon: string, unlock: Unlock
 const BASES: CharacterBase[] = CHARACTERS.map((c) => c.base)
 
 const COLOR_TIERS: { id: string; name: string; unlock: Unlock; colors: Record<CharacterBase, [string, string]> }[] = [
-  { id: 'classic', name: 'Classic', unlock: { type: 'default' }, colors: { robot: ['#60a5fa', '#dbeafe'], dragon: ['#22c55e', '#bbf7d0'], monster: ['#a855f7', '#f3e8ff'], monkey: ['#a16207', '#fde68a'], croc: ['#16a34a', '#d9f99d'] } },
+  { id: 'classic', name: 'Classic', unlock: { type: 'default' }, colors: { robot: ['#60a5fa', '#dbeafe'], dragon: ['#f44531', '#ffbf46'], monster: ['#a855f7', '#f3e8ff'], monkey: ['#934021', '#ffca86'], croc: ['#16a34a', '#d9f99d'] } },
   { id: 'lime', name: 'Lime', unlock: { type: 'xp', xp: 40 }, colors: { robot: ['#a3e635', '#ecfccb'], dragon: ['#fb923c', '#ffedd5'], monster: ['#84cc16', '#ecfccb'], monkey: ['#65a30d', '#ecfccb'], croc: ['#84cc16', '#ecfccb'] } },
   { id: 'berry', name: 'Berry', unlock: { type: 'xp', xp: 120 }, colors: { robot: ['#e879f9', '#fae8ff'], dragon: ['#f472b6', '#fce7f3'], monster: ['#f43f5e', '#ffe4e6'], monkey: ['#be185d', '#fbcfe8'], croc: ['#c026d3', '#fae8ff'] } },
   { id: 'sky', name: 'Sky', unlock: { type: 'xp', xp: 250 }, colors: { robot: ['#0369a1', '#bae6fd'], dragon: ['#38bdf8', '#e0f2fe'], monster: ['#06b6d4', '#cffafe'], monkey: ['#0284c7', '#bae6fd'], croc: ['#0891b2', '#cffafe'] } },

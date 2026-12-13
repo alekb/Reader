@@ -21,9 +21,9 @@ export default defineConfig({
       selfDestroying: process.env.NATIVE_BUILD === '1',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png'],
       manifest: {
-        name: 'Reader Quest',
-        short_name: 'Reader Quest',
-        description: 'A fun phonics adventure that teaches kids to read.',
+        name: 'Quest Academy',
+        short_name: 'Quest Academy',
+        description: 'Adventures in reading and mathematics.',
         theme_color: '#2563eb',
         background_color: '#fef3c7',
         display: 'standalone',

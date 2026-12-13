@@ -1,3 +1,4 @@
+import {MathReport} from '../math/MathReport'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
@@ -76,6 +77,7 @@ export function Report() {
       ) : (
         <p>Take turns reading a familiar story. Ask what happened and why.</p>
       )}
+      <MathReport/>
       <div className="no-print flex flex-col gap-3">
         <button className="tile" onClick={() => (native ? voice.printReport().catch(() => error(true)) : window.print())}>
           Print / Save as PDF

@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  VERSION_NAME: "2.0.0"
   # Optional: repository secrets that point the builds at a different Firebase
   # project. Unset, the built-in project in src/firebase/config.ts is used.
   VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -120,7 +121,17 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
+
+      - name: Verify upgrade from Reader Quest 1.0.66
+        if: github.ref == 'refs/heads/main'
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs"
+          grep -Fx "Signer #1 certificate SHA-256 digest: 97efc588f42da411c9e98401e4fba5ff0971c730ce32917b4932d7e797d312ea" "$RUNNER_TEMP/certs"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/manifest"
+          grep -F "package: name='com.readerquest.app' versionCode='$GITHUB_RUN_NUMBER' versionName='$VERSION_NAME'" "$RUNNER_TEMP/manifest"
+          test "$GITHUB_RUN_NUMBER" -gt 66
       # A newer commit reached main while this run was building: let that run publish.
       # Publishing this older commit would put an outdated APK on the download link, and
       # GitHub refuses to move the tag back when main's newer commits changed workflows (403).
@@ -140,28 +151,16 @@ jobs:
         if: steps.newest.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ steps.keystore.outputs.path != '' }}
           APK_URL: https://github.com/${{ github.repository }}/releases/download/latest-apk/reader-quest.apk
           VERSION_CODE: ${{ github.run_number }}
         run: |
-          files="reader-quest.apk"
-          if [ "$SIGNED" = "true" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk reader-quest.apk
-            printf '{"versionCode":%s,"versionName":"1.0.%s","apkUrl":"%s"}\n' "$VERSION_CODE" "$VERSION_CODE" "$APK_URL" > version.json
-            files="$files version.json"
-            notes="Build 1.0.$VERSION_CODE from main at ${GITHUB_SHA::7}. Installed copies update in place and keep the child's progress (Parents → update card)."
-          else
-            # No signing key configured: each run signs with a throwaway debug key, so
-            # installing a newer build requires uninstalling first (which erases progress).
-            cp android/app/build/outputs/apk/debug/app-debug.apk reader-quest.apk
-            notes="Debug build 1.0.$VERSION_CODE from main at ${GITHUB_SHA::7}. Not signed with a permanent key, so it cannot update an existing install."
-          fi
-          gh release delete latest-apk --cleanup-tag --yes || true
-          gh release create latest-apk $files \
-            --target "$GITHUB_SHA" \
-            --latest \
-            --title "Latest Android build" \
-            --notes "$notes Install: download reader-quest.apk on the phone, open it, allow installing from this source."
+          cp android/app/build/outputs/apk/release/app-release.apk reader-quest.apk
+          printf '{"versionCode":%s,"versionName":"%s","apkUrl":"%s"}\n' "$VERSION_CODE" "$VERSION_NAME" "$APK_URL" > version.json
+          notes="Quest Academy $VERSION_NAME (build $VERSION_CODE, ${GITHUB_SHA::7}). Install reader-quest.apk over Reader Quest without uninstalling to keep your local profiles."
+          # Upload the verified APK before advertising its version to installed apps.
+          gh release upload latest-apk reader-quest.apk --clobber
+          gh release upload latest-apk version.json --clobber
+          gh release edit latest-apk --latest --title "Quest Academy $VERSION_NAME" --notes "$notes"
 
       # ---- Play Store bundle (manual runs and v* tags). Play updates apps itself, so no self-update check. ----
       - name: Build signed release bundle
@@ -177,7 +176,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || env.VERSION_NAME }}
       - uses: actions/upload-artifact@v4
         if: (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && steps.keystore.outputs.path != ''
         with:
