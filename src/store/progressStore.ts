@@ -1,3 +1,4 @@
+import {forgetApproval} from '../tutor/speech'
 import {empty,track,hintFor,type Tutor} from '../tutor/learning'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -67,7 +68,7 @@ interface ProgressState {
   /** Remove one child from this device. */
   removeChild: (id: string) => void
   startSession: (group: number) => void
-  recordResult: (r: ActivityResult, stepKind: string) => void
+  recordResult: (r: ActivityResult, stepKind: string, sessionId?: string) => void
   introduceItem: (kind: 'gpc' | 'tricky', id: string) => void
   /** The child wrote this sound with the stroke guide. */
   markWritten: (gpcId: string) => void
@@ -144,6 +145,7 @@ export const useProgress = create<ProgressState>()(
         const cur = allChildren(s)[id]
         if (!cur) return
         const p = cur.progress
+        forgetApproval(p)
         const fresh = { ...createProgress(p.childName, p.character, Date.now(), id), settings: p.settings, dailyGoalMin: p.dailyGoalMin }
         if (s.progress?.id === id) set({ progress: fresh, sessions: [], active: null, lastSummary: null, dirty: s.dirty + 1 })
         else set({ others: { ...s.others, [id]: { progress: fresh, sessions: [] } }, dirty: s.dirty + 1 })
@@ -151,6 +153,8 @@ export const useProgress = create<ProgressState>()(
 
       removeChild: (id) => {
         const s = get()
+        const removed = allChildren(s)[id]
+        if(removed) forgetApproval(removed.progress)
         const others = { ...s.others }
         delete others[id]
         if (s.progress?.id !== id) return set({ others, dirty: s.dirty + 1 })
@@ -166,9 +170,9 @@ export const useProgress = create<ProgressState>()(
         })
       },
 
-      recordResult: (r, stepKind) => {
+      recordResult: (r, stepKind, sessionId) => {
         const { progress, active } = get()
-        if (!progress) return
+        if (!progress || !active || (sessionId && sessionId !== active.id)) return
         const now = Date.now()
         const next = track(applyResult(progress,r,now),r.nonsense?'transfer':r.kind,r.id,r.correct,r.hints,r.ms,hintFor(r.id,r.picked??''),now)
         let a = active
@@ -344,7 +348,10 @@ export const useProgress = create<ProgressState>()(
         set({ progress: { ...p, dailyGoalMin: Math.max(5, Math.min(30, min)), updatedAt: Date.now() }, dirty: get().dirty + 1 })
       },
 
-      clearDevice: () => set({ progress: null, sessions: [], others: {}, active: null, lastSummary: null, dirty: get().dirty + 1 }),
+      clearDevice: () => {
+        for(const child of Object.values(allChildren(get()))) forgetApproval(child.progress)
+        set({ progress: null, sessions: [], others: {}, active: null, lastSummary: null, dirty: get().dirty + 1 })
+      },
 
       setChildren: (children) => {
         const s = get()
@@ -356,7 +363,7 @@ export const useProgress = create<ProgressState>()(
         const keepId = adding ? undefined : s.progress && others[s.progress.id] ? s.progress.id : childList({ progress: null, others })[0]?.id
         const active = keepId ? others[keepId] : null
         if (keepId) delete others[keepId]
-        const same = active && s.progress?.id === active.progress.id
+        const same = active && s.progress?.id === active.progress.id && s.progress.createdAt === active.progress.createdAt
         set({
           progress: active?.progress ?? null,
           sessions: active?.sessions ?? [],

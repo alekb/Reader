@@ -33,7 +33,7 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<Home />} />
-            <Route path="/learn/:area?" element={<Tutor />} />
+            <Route path="/learn/:area?" element={<Tutor key={JSON.stringify([progress.id,progress.createdAt])} />} />
             <Route path="/haven" element={<Haven />} />
             <Route path="/play" element={<Lesson />} />
             <Route path="/done" element={<SessionComplete />} />

@@ -1,3 +1,4 @@
+import {readOwner,writeOwner} from './owner'
 /**
  * Auth + cloud sync. Works as a no-op when Firebase is not configured.
  */
@@ -47,24 +48,6 @@ function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> 
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer))
 }
 const OFFLINE = 'This needs an internet connection. Please try again when you are online.'
-
-/** Which parent account the progress on this device belongs to. */
-const OWNER_KEY = 'reader-quest-owner-uid'
-function readOwner(): string {
-  try {
-    return localStorage.getItem(OWNER_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-function writeOwner(uid: string) {
-  try {
-    if (uid) localStorage.setItem(OWNER_KEY, uid)
-    else localStorage.removeItem(OWNER_KEY)
-  } catch {
-    /* ignore */
-  }
-}
 
 function friendly(e: unknown): string {
   const code = (e as { code?: string })?.code ?? ''
@@ -188,8 +171,8 @@ export const useSync = create<SyncState>()((set, get) => ({
         // Same account, or an account with nothing saved yet: combine (the children here move into this account).
         children = mergeAccount(allChildren(useProgress.getState()), remote)
       }
-      useProgress.getState().setChildren(children)
       writeOwner(user.uid)
+      useProgress.getState().setChildren(children)
       // Restore recordings that are missing locally.
       const recs = await fetchRecordings(fb.db, user.uid).catch(() => [])
       for (const r of recs) {

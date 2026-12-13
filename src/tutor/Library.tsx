@@ -1,3 +1,4 @@
+import { profileKey } from './speech'
 import { useEffect, useState } from 'react'
 import { useProgress } from '../store/progressStore'
 import { say, speakSound, speakWord } from '../speech/phonics'
@@ -78,6 +79,8 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
   const update = useProgress((s) => s.tutorUpdate)
   const [page, turn] = useState(0)
   const [mode, setMode] = useState('Together')
+  const [shared, share] = useState(false)
+  const [questionHelp, assist] = useState(0)
   const [help, setHelp] = useState(0)
   const [done, setDone] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -90,7 +93,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
   const [started] = useState(Date.now)
   const [orders] = useState(() => [shuffle([b.answer, b.other]), shuffle([b.pages[0], b.pages.at(-1)!])])
   const line = b.pages[page]
-  const assisted = mode !== 'Independent' || !!help || listened
+  const assisted = shared || mode !== 'Independent' || !!help || listened
   const needs = support(b, p)
   const history = t.events.filter((e) => e.skill === 'fluency' && e.item === title)
   useEffect(() => {
@@ -105,11 +108,13 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
   }
   function answer(choice: string) {
     const right = check ? b.pages[0] : b.answer
-    if (!feedback) study(check ? 'Sequencing' : listened ? 'listening' : 'Comprehension', title, choice === right, assisted || feedback ? 1 : 0)
+    if (!feedback)
+      study(check ? 'Sequencing' : listened ? 'listening' : 'Comprehension', title, choice === right, questionHelp + help + (shared ? 1 : 0))
     if (choice !== right) {
       setFeedback('Look back at the story. Try again.')
       return
     }
+    assist(0)
     setFeedback('')
     if (!check) {
       setCheck(1)
@@ -209,7 +214,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
           <button className="tile" onClick={() => hear(line)}>
             🔊 Read to me
           </button>
-          <Voice key={'voice-' + page} child={p.id} line={line} />
+          <Voice key={'voice-' + page} child={profileKey(p)} line={line} />
           <div className="flex items-center justify-between">
             <button disabled={!page} className="tile" onClick={() => turn(page - 1)}>
               ←
@@ -218,7 +223,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
             <button
               className="btn btn-primary"
               onClick={() => {
-                if (mode !== 'Independent') setHelp((h) => h + 1)
+                if (mode === 'Together' && !listened) share(true)
                 if (page + 1 === b.pages.length && !elapsed) {
                   time(Date.now() - started)
                   markSupported(assisted)
@@ -233,7 +238,13 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
       ) : (
         <>
           <h2>{prompt}</h2>
-          <button className="tile" onClick={() => say(prompt)}>
+          <button
+            className="tile"
+            onClick={() => {
+              assist((n) => n + 1)
+              void say(prompt)
+            }}
+          >
             🔊 Hear question
           </button>
           {orders[check].map((c) => (
@@ -245,7 +256,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
                 className="tile"
                 aria-label={'Hear ' + c}
                 onClick={() => {
-                  setHelp((h) => h + 1)
+                  assist((h) => h + 1)
                   void say(c)
                 }}
               >
@@ -258,7 +269,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
             className="tile"
             onClick={() => {
               turn(0)
-              setHelp((h) => h + 1)
+              assist((h) => h + 1)
             }}
           >
             Look back

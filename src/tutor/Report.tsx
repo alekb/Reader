@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
 import { empty, evidence, labels } from './learning'
-import { native, voice, consentKey, approved } from './speech'
+import { native, voice, profileKey } from './speech'
+import { useConsent } from './useConsent'
 const day = 86400000
 
 export function Report() {
@@ -10,8 +11,7 @@ export function Report() {
   const sessions = useProgress((s) => s.sessions)
   const update = useProgress((s) => s.tutorUpdate)
   const [now] = useState(Date.now)
-  const [consent, setConsent] = useState(() => approved(p.id))
-  const [storageError, warn] = useState(false)
+  const consent = useConsent(profileKey(p))
   const [printError, error] = useState(false)
   const nav = useNavigate()
   const t = p.tutor ?? empty
@@ -98,22 +98,15 @@ export function Report() {
           <label>
             <input
               type="checkbox"
-              checked={consent}
-              onChange={(e) => {
-                try {
-                  localStorage.setItem(consentKey(p.id), e.target.checked ? 'yes' : 'no')
-                  setConsent(e.target.checked)
-                  warn(false)
-                } catch {
-                  warn(true)
-                }
-              }}
+              checked={consent.allowed}
+              disabled={consent.disabled}
+              onChange={(e) => void consent.change(e.target.checked)}
             />{' '}
             I allow on-device reading practice for this child on this device. Android 12+ with English recognition required. Reader saves no
             audio or transcript from reading practice. Turn off here at any time.
           </label>
         )}
-        {storageError && <p>Could not update microphone settings. Check device storage or turn off microphone access in Android settings.</p>}
+        {consent.failed && <p>Could not update microphone settings. Check device storage or turn off microphone access in Android settings.</p>}
       </div>
     </section>
   )

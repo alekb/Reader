@@ -1,7 +1,7 @@
 import { AdvanceQuest } from '../components/advanceQuest'
 import { Adventure } from '../components/Adventure'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { BlendWords } from '../components/activities/BlendWords'
 import { BuildWord } from '../components/activities/BuildWord'
 import { NewSound } from '../components/activities/NewSound'
@@ -50,6 +50,9 @@ export function Lesson() {
   const [confirmExit, setConfirmExit] = useState(false)
   const fatigue=useRef(0)
   const began=useRef(0)
+  const activeId = useProgress((s) => s.active?.id)
+  const endedId = useProgress((s) => s.lastSummary?.log.id)
+  const [sessionId, setSessionId] = useState<string>()
   const startedRef = useRef(false)
   const speedRef = useRef({ attempts: 0, correct: 0 })
   // Snapshot the known-GPC list at session start so distractor pools are stable.
@@ -68,6 +71,7 @@ export function Lesson() {
     const plan = buildLesson(progress, { now: Date.now() })
     setLesson(plan)
     startSession(plan.group)
+    setSessionId(useProgress.getState().active?.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -78,13 +82,18 @@ export function Lesson() {
     return () => window.removeEventListener(LESSON_BACK_EVENT, onBack)
   }, [])
 
-  if (!progress || !lesson) return null
+  if (!progress || !lesson || !sessionId) return null
+  // A cloud reset or profile replacement retires the session. Queued activity
+  // callbacks may still fire after unmount, even after another lesson starts.
+  if (activeId !== sessionId) return endedId === sessionId ? null : <Navigate to="/" replace />
+  const current = () => useProgress.getState().active?.id === sessionId
   const step = lesson.steps[stepIndex]
   const total = lesson.steps.length
 
   const onResult = (r: ActivityResult) => {
+    if (!current()) return
     fatigue.current=r.correct?0:fatigue.current+1
-    recordResult(r, step.kind)
+    recordResult(r, step.kind, sessionId)
     setQuest((q) => ({ step: stepIndex, wins: q.step === stepIndex ? q.wins : 0, last: r.id }))
     if (step.kind === 'speedSounds') {
       speedRef.current.attempts++
@@ -97,9 +106,11 @@ export function Lesson() {
   }
 
   const nextStep = () => {
+    if (!current()) return
     stopSpeaking()
-    if(fatigue.current>=3 || Date.now()-began.current>=(progress.tutor?.goal??12)*60000){
-      endSession(true)
+    const shortened = fatigue.current >= 3 || Date.now() - began.current >= (progress.tutor?.goal ?? 12) * 60000
+    if (shortened && lesson.steps[stepIndex + 1]?.kind !== 'close') {
+      endSession(false)
       nav('/done',{replace:true})
       return
     }
@@ -128,6 +139,7 @@ export function Lesson() {
   }
 
   const exit = () => {
+    if (!current()) return
     stopSpeaking()
     endSession(false)
     nav('/', { replace: true })
@@ -154,14 +166,14 @@ export function Lesson() {
             key={stepIndex}
             gpcId={step.gpcId}
             knownGpcIds={knownGpcIds}
-            onIntroduced={() => introduceItem('gpc', step.gpcId)}
-            onWritten={() => markWritten(step.gpcId)}
+            onIntroduced={() => current() && introduceItem('gpc', step.gpcId)}
+            onWritten={() => current() && markWritten(step.gpcId)}
             onResult={onResult}
             onDone={nextStep}
           />
         )
       case 'writeAgain':
-        return <WriteAgain key={stepIndex} gpcId={step.gpcId} onWritten={() => markWritten(step.gpcId)} onResult={onResult} onDone={nextStep} />
+        return <WriteAgain key={stepIndex} gpcId={step.gpcId} onWritten={() => current() && markWritten(step.gpcId)} onResult={onResult} onDone={nextStep} />
       case 'blend':
         return (
           <BlendWords
@@ -177,7 +189,7 @@ export function Lesson() {
           <TrickyIntro
             key={stepIndex}
             word={step.word}
-            onIntroduced={() => introduceItem('tricky', step.word.word)}
+            onIntroduced={() => current() && introduceItem('tricky', step.word.word)}
             onResult={onResult}
             onDone={nextStep}
           />

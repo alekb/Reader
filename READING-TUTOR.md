@@ -2,7 +2,7 @@
 
 From Home, open **Learning worlds**. The optional starting check also appears during onboarding. It ends after three missed questions or 20 prompts. It suggests a starting world and schedules independently identified letter sounds for review. It does not skip islands or award mastery.
 
-**Daily quest** opens two Sound Train puzzles before the regular lesson. Tap **Finish with a story** after the lesson. A parent can change the lesson target from 5 to 15 minutes. The timer covers the phonics lesson. Time and fatigue checks run between activities.
+**Daily quest** opens two Sound Train puzzles before the regular lesson. Tap **Finish with a story** after the lesson. A parent can change the lesson target from 5 to 15 minutes. The timer covers the phonics lesson. Time and fatigue checks run between activities. An early break preserves practice XP but does not grant lesson completion rewards.
 
 **Story Forest** has 100 titles. Choose a phonics edition for controlled text or a full story for shared reading. Titles share shelf credit. Their adult reading checks are tracked separately. Purple indicates words outside the current independent reading criteria. Independent mode requires successful practice of the necessary sounds or heart words. Adults can listen for phrasing and accuracy and record a check. Time on pages includes pauses. It does not measure words correct per minute.
 
@@ -10,7 +10,7 @@ From Home, open **Learning worlds**. The optional starting check also appears du
 
 ## Optional speech practice
 
-1. In the parent dashboard, enable reading practice for the current child on this device. The setting is stored locally.
+1. In the parent dashboard, enable reading practice for the current child on this device. The setting is tied to the local learner, account and installation. Android backup excludes it. Grant approval again after resetting the learner or moving to another device.
 2. Open a book or a real word in the blending activity and tap the microphone. Grant Android microphone access when prompted.
 3. Read the displayed word or line. Tap Stop listening to cancel. A turn times out after 18 seconds.
 4. Turn the feature off in the parent dashboard. Android app permissions can also disable the microphone.

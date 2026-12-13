@@ -24,8 +24,36 @@ public class ReadingVoicePlugin extends Plugin {
     private SpeechRecognizer service;
     private final Runnable timeout = () -> finish(null);
 
+    private ReadingConsent approval(PluginCall call) {
+        return new ReadingConsent(getContext().getNoBackupFilesDir(), call.getString("profile"));
+    }
+
+    @PluginMethod public void consent(PluginCall call) {
+        ui.post(() -> {
+            try {
+                ReadingConsent marker = approval(call);
+                Boolean allowed = call.getBoolean("allowed");
+                if (allowed != null) {
+                    if (!allowed && pending != null) finish(null);
+                    marker.set(allowed);
+                }
+                JSObject status = new JSObject();
+                status.put("allowed", marker.allowed());
+                call.resolve(status);
+            } catch (RuntimeException | java.io.IOException unavailable) {
+                call.reject("Consent storage unavailable");
+            }
+        });
+    }
+
+    private boolean approved(PluginCall call) {
+        try { return approval(call).allowed(); }
+        catch (RuntimeException unavailable) { return false; }
+    }
+
     @PluginMethod public void listen(PluginCall call) {
         ui.post(() -> {
+            if (!approved(call)) { call.reject("Parent approval required"); return; }
             if (pending != null) { call.reject("Busy"); return; }
             if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
                 call.reject("On-device speech unavailable"); return;
@@ -39,7 +67,8 @@ public class ReadingVoicePlugin extends Plugin {
     @PermissionCallback private void start(PluginCall call) {
         ui.post(() -> {
             if (pending != call) return;
-            if (getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed() || getPermissionState("mic") != PermissionState.GRANTED || Build.VERSION.SDK_INT < 31) {
+            if (!approved(call) || getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed()
+                    || getPermissionState("mic") != PermissionState.GRANTED || Build.VERSION.SDK_INT < 31) {
                 finish(null); return;
             }
             try {

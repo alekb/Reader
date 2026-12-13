@@ -1,3 +1,4 @@
+import { profileKey } from '../../tutor/speech'
 import { Voice } from '../../tutor/Voice'
 import { useProgress } from '../../store/progressStore'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -30,7 +31,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<'read' | 'check'>('read')
   const [active, setActive] = useState<number | null>(null)
-  const child = useProgress(s => s.progress?.id)
+  const child = useProgress(s => s.progress && profileKey(s.progress))
   const prompts = useRef(0)
   const [helped, setHelped] = useState(false)
   const word = words[index]
