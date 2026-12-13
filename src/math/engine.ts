@@ -191,13 +191,13 @@ export function starting(m: MathData, list: string[], name: string) {
   const i = base ? Math.max(0, list.indexOf(base.id)) : 0
   const remaining = list.slice(i)
   const trouble = list.find(
-    (id) => status(m, id).miss && m.events.some((e) => e.id === id && !testing(e.mode) && e.at >= (base?.at ?? 0)),
+    (id) => status(m, id).miss && evidence(m,id).some((e) => !testing(e.mode) && e.at >= (base?.at ?? 0)),
   )
   return trouble ?? remaining.find((id) => !status(m, id).proficient) ?? remaining.at(-1)!
 }
 export function recommend(m: MathData, now: number) {
   const due = skills
-    .filter((id) => status(m, id).due <= now && m.events.some((e) => e.id === id && !testing(e.mode)))
+    .filter((id) => status(m, id).due <= now && evidence(m,id).some((e) => !testing(e.mode)))
     .sort((a, b) => status(m, a).due - status(m, b).due)
   if (due.length) return due[0]
   const available = tracks.filter(
@@ -230,7 +230,7 @@ export function next(m: MathData) {
   } else if (index % 3 === 2) {
     const review = skills.find(
       (skill) =>
-        skill !== run.focus && status(m, skill).due <= run.start && m.events.some((e) => e.id === skill && !testing(e.mode)),
+        skill !== run.focus && status(m, skill).due <= run.start && evidence(m,skill).some((e) => !testing(e.mode)),
     )
     if (review) id = review
   }

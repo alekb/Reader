@@ -1,3 +1,4 @@
+import {discardBackup} from './upgrade'
 import {readOwner,writeOwner} from './owner'
 /**
  * Auth + cloud sync. Works as a no-op when Firebase is not configured.
@@ -164,6 +165,7 @@ export const useSync = create<SyncState>()((set, get) => ({
       const cloudHasChildren = Object.values(remote.children).some((c) => c.progress)
       let children
       if (owner && owner !== user.uid && cloudHasChildren) {
+        discardBackup()
         // This device held another parent's children and this account has its own: never mix, take the cloud copy.
         await clearRecordings()
         children = mergeAccount({}, remote)

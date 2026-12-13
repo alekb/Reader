@@ -132,6 +132,7 @@ describe('combined course', () => {
     }
     const merged = mergeMath(m, full)
     expect(merged.events).toHaveLength(1100)
+    expect(recommend({...merged,events:[],placement:{'Number sense':{id:'match',at:1}}},day*30)).toBe('sum')
     expect(status(merged, 'sum')).toEqual(status(m, 'sum'))
     expect(status(mergeMath(merged, m), 'sum')).toEqual(status(m, 'sum'))
   })

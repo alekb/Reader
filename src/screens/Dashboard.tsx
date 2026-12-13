@@ -1,3 +1,4 @@
+import {previousReading,discardBackup} from '../store/upgrade'
 import {Report} from '../tutor/Report'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -665,6 +666,8 @@ function SettingsTab() {
   const setDailyGoal = useProgress((s) => s.setDailyGoal)
   const setSettings = useProgress((s) => s.setSettings)
   const [name, setName] = useState(progress.childName)
+  const [backup,showBackup]=useState(()=>!!previousReading(progress))
+  const [recovered,markRecovered]=useState(false)
   const [showRecorder, setShowRecorder] = useState(false)
   const chooseVoice = (voice: VoiceGender) => {
     setSettings({ voice })
@@ -675,6 +678,11 @@ function SettingsTab() {
 
   return (
     <>
+      {backup && <Card title="Reader Quest upgrade">
+        <p>A local copy of your family's reading progress was saved before the upgrade. Recovering adds missing progress for {progress.childName} and keeps newer practice.</p>
+        {recovered?<p role="status">Reading records merged.</p>:<button className="btn btn-secondary" onClick={()=>{useProgress.getState().recoverReading();markRecovered(true)}}>Recover reading progress</button>}
+        <button className="tile p-3" onClick={()=>{if(window.confirm("Delete the upgrade copy for all learners? Current progress will stay.")){discardBackup();showBackup(false)}}}>Delete upgrade copy</button>
+      </Card>}
       <Card title="Child">
         <div className="flex gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-xl border-2 border-ink/20 px-3 py-2 text-base outline-none focus:border-grape" />

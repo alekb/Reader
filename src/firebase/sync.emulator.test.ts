@@ -130,13 +130,25 @@ describe.skipIf(!host || !authHost)('cloud sync with several children (emulator)
       const run = begin(initial, 'lesson', focus, start)
       const task = next(run)
       const math = respond(run, task.key, task.question.answer, false, 800, start + 1)
-      return { ...original, progress: { ...original.progress, math } }
+      return { ...original, progress: { ...original.progress, math, xp:4 } }
     }
     const older = attempt(200, 'sum')
+    const reading=child('Sam','math',30)
+    reading.progress.wordsRead=12
+    await pushChild(a.db,a.uid,reading)
     await pushChild(a.db, a.uid, older)
+    const ref=doc(a.db,'users',a.uid,'children','math')
+    const legacy=(await getDoc(ref)).data()!
     await pushChild(a.db, a.uid, attempt(300, 'array'))
+    // Reader 1.0.66 sends the snapshot it downloaded, including unknown keys.
+    await setDoc(ref,legacy,{merge:true})
+    expect((await fetchRemote(a.db,a.uid)).children.math.progress?.math?.events).toHaveLength(2)
     await pushChild(a.db, a.uid, older)
-    const math = (await fetchRemote(a.db, a.uid)).children.math.progress?.math
+    await pushChild(a.db,a.uid,reading)
+    const saved = (await fetchRemote(a.db, a.uid)).children.math.progress!
+    expect(saved.wordsRead).toBe(12)
+    expect(saved.xp).toBe(38)
+    const math=saved.math
     expect(math?.run?.focus).toBe('array')
     expect(math?.events.map(e => e.id)).toEqual(['sum', 'array'])
   })
