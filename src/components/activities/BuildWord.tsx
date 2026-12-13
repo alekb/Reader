@@ -1,3 +1,5 @@
+import {useContext} from 'react'
+import {AdvanceQuest} from '../advanceQuest'
 import { useEffect, useMemo, useState } from 'react'
 import { GPC_BY_ID } from '../../content/gpcs'
 import type { DecodableWord } from '../../content/words'
@@ -21,6 +23,7 @@ interface Tile {
 
 /** Step 7: build (spell) a word from sound tiles: hear it, tap the sounds in order. */
 export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
+  const advanceQuest=useContext(AdvanceQuest)
   const [index, setIndex] = useState(0)
   const [placed, setPlaced] = useState<Tile[]>([])
   const [attempt, setAttempt] = useState(0)
@@ -67,6 +70,7 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
       const ok = nextPlaced.every((p, i) => p.gpcId === word.gpcs[i])
       if (ok) {
         setState('correct')
+        advanceQuest()
         sfx.correct()
         if (attempt === 0) onResult({ kind: 'build', id: word.word, correct: true, ms: 0, group: word.group })
         speakWord(word.word).then(() => setTimeout(next, 500))
@@ -87,6 +91,7 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
             setAttempt(1)
             setState('building')
           } else {
+            advanceQuest()
             setState('reveal')
             setPlaced(word.gpcs.map((gpcId, key) => ({ key: 100 + key, gpcId })))
             await say('Here it is.')

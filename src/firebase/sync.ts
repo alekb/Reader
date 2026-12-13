@@ -12,7 +12,7 @@
  * when it resets. Local data is the source of truth while offline; on sign-in we merge.
  * Local data is the source of truth while offline; on sign-in we merge.
  */
-import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocs, setDoc, writeBatch } from 'firebase/firestore'
+import { runTransaction, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import type { DocumentReference, Firestore } from 'firebase/firestore'
 import type { ChildRecord, ItemState, Progress, SessionLog } from '../engine/types'
 import { createProgress, LEGACY_CHILD_ID, migrateProgress } from '../engine/progress'
@@ -32,6 +32,11 @@ function maxMap(a: Record<string, number>, b: Record<string, number>): Record<st
   return out
 }
 
+function mergeHaven(a:Progress['haven'],b:Progress['haven']){
+  if(!a||!b)return a??b
+  return {...((a.changedAt??0)>=(b.changedAt??0)?a:b),trees:Math.max(a.trees,b.trees),hatched:[...new Set([...(a.hatched??[]),...(b.hatched??[])])]}
+}
+
 /** Merge two progress snapshots without losing work done on either device. */
 export function mergeProgress(localIn: Progress | null, remoteIn: Progress | null): Progress | null {
   const local = localIn ? migrateProgress(localIn) : null
@@ -45,6 +50,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
   const streak = shieldDay ? { ...pick, shieldDay } : pick
   return {
     ...base,
+    ...(local.haven||remote.haven?{haven:mergeHaven(local.haven,remote.haven)}:{}),
     xp: Math.max(local.xp, remote.xp),
     wordsRead: Math.max(local.wordsRead, remote.wordsRead),
     knownWords: maxMap(local.knownWords, remote.knownWords),
@@ -57,6 +63,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
     unlockedParts: [...new Set([...local.unlockedParts, ...remote.unlockedParts])],
     spinsUsed: [...new Set([...local.spinsUsed, ...remote.spinsUsed])],
     writtenGpcs: [...new Set([...local.writtenGpcs, ...remote.writtenGpcs])],
+    treasures: [...new Set([...(local.treasures ?? []), ...(remote.treasures ?? [])])].sort((a, b) => a - b),
     stickers: [...new Set([...local.stickers, ...remote.stickers])],
     lastEggDay: local.lastEggDay > remote.lastEggDay ? local.lastEggDay : remote.lastEggDay,
     streak,
@@ -177,7 +184,16 @@ export async function requireServer(db: Firestore, uid: string): Promise<void> {
 
 export async function pushChild(db: Firestore, uid: string, child: ChildRecord): Promise<void> {
   const { progress } = child
-  await setDoc(childDoc(db, uid, progress.id), { progress, updatedAt: progress.updatedAt }, { merge: true })
+  // Treasure claims only grow until clearChild deletes the progress document.
+  const payload = { ...progress, treasures: arrayUnion(...progress.treasures) }
+  const ref=childDoc(db,uid,progress.id)
+  if(progress.haven){
+    await runTransaction(db,async tx=>{
+      const remote=(await tx.get(ref)).data()
+      if(remote?.resetAt>progress.createdAt)throw new Error('Child reset during sync')
+      tx.set(ref,{progress:{...payload,haven:mergeHaven(progress.haven,remote?.progress?.haven)},updatedAt:progress.updatedAt},{merge:true})
+    })
+  } else await setDoc(ref,{progress:payload,updatedAt:progress.updatedAt},{merge:true})
   // Firestore batches are limited to 500 writes.
   const sessions = child.sessions.slice(-50)
   for (let i = 0; i < sessions.length; i += 400) {

@@ -1,3 +1,4 @@
+import {Haven} from './components/Haven'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useProgress } from './store/progressStore'
 import './store/syncStore'
@@ -31,6 +32,7 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<Home />} />
+            <Route path="/haven" element={<Haven />} />
             <Route path="/play" element={<Lesson />} />
             <Route path="/done" element={<SessionComplete />} />
             <Route path="/wardrobe" element={<Wardrobe />} />

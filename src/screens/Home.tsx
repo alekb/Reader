@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Character } from '../components/Character'
 import { JourneyMap } from '../components/JourneyMap'
 import { Screen, StarCount } from '../components/ui'
 import { GROUPS } from '../content/gpcs'
-import { levelName, levelProgress, unlockedTricks } from '../content/parts'
+import { evolution, levelName, levelProgress, unlockedTricks } from '../content/parts'
 import { soundsKnown, summarize } from '../engine/curriculum'
 import { minutesToday } from '../engine/reminders'
 import { dayKey, shieldState } from '../engine/scheduler'
@@ -18,6 +18,7 @@ import { nextSpin } from '../engine/spins'
 
 export function Home() {
   const nav = useNavigate()
+  const arrival = useLocation().state?.arrival
   const progress = useProgress((s) => s.progress)!
   const sessions = useProgress((s) => s.sessions)
   const otherCount = useProgress((s) => Object.keys(s.others).length)
@@ -60,11 +61,11 @@ export function Home() {
   return (
     <Screen className="gap-4 px-4 pb-10">
       {/* island backdrop */}
-      <div className="-mx-4 -mt-0 rounded-b-[40px] px-4 pb-6 pt-4 safe-top" style={{ background: `linear-gradient(180deg, ${island.theme.color}66, transparent)` }}>
+      <div className="-mx-4 -mt-0 rounded-b-[40px] px-4 pb-0 pt-4 safe-top" style={{ background: `linear-gradient(180deg, ${island.theme.color}66, transparent)` }}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-bold uppercase text-ink/50">
-              {island.theme.emoji} {island.title}
+              Reader Quest
             </div>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-extrabold text-grape">{progress.childName}</div>
@@ -83,20 +84,16 @@ export function Home() {
             <StarCount xp={progress.xp} />
           </div>
         </div>
-        <div className="pointer-events-none mt-2 flex justify-between text-2xl opacity-60">
-          {progress.completedGroups.slice(-6).map((id) => (
-            <span key={id}>{GROUPS.find((g) => g.id === id)?.theme.emoji}</span>
-          ))}
-          <span className="animate-bounce-soft">{island.theme.emoji}</span>
-        </div>
-        <button onClick={doTrick} className="mx-auto flex flex-col items-center" aria-label="Tap your buddy">
-          <div className={trickClass} style={{ transformOrigin: 'center bottom' }}>
-            <Character base={progress.character} look={progress.look} level={lp.level} mood={mood} size={200} />
-          </div>
-        </button>
-        <div className="mx-auto -mt-2 flex w-56 flex-col items-center">
+        <JourneyMap key={`${progress.id}-${island.id}`} arrival={arrival}>
+          <button onClick={doTrick} className="mx-auto flex flex-col items-center" aria-label="Tap your buddy">
+            <div className={trickClass} style={{ transformOrigin: 'center bottom' }}>
+              <Character base={progress.character} look={progress.look} level={lp.level} mood={mood} size={160} />
+            </div>
+          </button>
+        </JourneyMap>
+        <div className="mx-auto mt-3 flex w-full flex-col items-center">
           <div className="rounded-full bg-white px-3 py-1 text-sm font-extrabold text-grape shadow">
-            Lv {lp.level} · {levelName(lp.level)}
+            Lv {lp.level} · {levelName(lp.level)} · {evolution(lp.level)}
           </div>
           <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/70">
             <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${Math.round(lp.fraction * 100)}%` }} />
@@ -113,8 +110,9 @@ export function Home() {
         }}
         className="btn btn-primary w-full py-6 text-4xl"
       >
-        ▶ Play
+        ▶ Play <span className="text-base">{island.title}</span>
       </button>
+      <button className="tile py-3 text-lg font-extrabold" onClick={()=>nav('/haven')}>🏡 My island · Pets & decorations</button>
       <div className="flex items-center justify-between rounded-2xl bg-white/70 px-4 py-2 text-sm font-bold text-ink/60">
         <span>
           Today: {todayMin} / {progress.dailyGoalMin} min
@@ -160,14 +158,6 @@ export function Home() {
         </button>
       </div>
 
-      <div className="mt-2 text-xl font-extrabold text-ink/70">Your journey</div>
-      <JourneyMap
-        groups={GROUPS}
-        completed={progress.completedGroups}
-        current={progress.currentGroup}
-        learnt={(g) => g.gpcIds.filter((id) => progress.gpcs[id]).length}
-        buddy={{ base: progress.character, look: progress.look, level: lp.level }}
-      />
     </Screen>
   )
 }

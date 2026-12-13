@@ -28,7 +28,9 @@ export function BackButton() {
     if (!Capacitor.isNativePlatform()) return
     const handle = CapApp.addListener('backButton', () => {
       const path = pathRef.current
-      if (path === '/play') window.dispatchEvent(new Event(LESSON_BACK_EVENT))
+      const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (modal) modal.close()
+      else if (path === '/play') window.dispatchEvent(new Event(LESSON_BACK_EVENT))
       else if (path === '/' || path === '') CapApp.exitApp()
       else navRef.current('/', { replace: true })
     })

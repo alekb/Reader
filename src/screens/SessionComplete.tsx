@@ -61,9 +61,12 @@ export function SessionComplete() {
   return (
     <Screen className="items-center gap-4 px-4 pb-10 pt-8">
       <Confetti />
-      <Character base={progress.character} look={progress.look} level={level} mood="happy" size={170} />
-      <h1 className="text-4xl font-extrabold text-grape">Session done!</h1>
-      <div className="grid w-full grid-cols-3 gap-3">
+      <div className="victory">
+        <div className="prize-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></div>
+        <Character base={progress.character} look={progress.look} level={level} mood="happy" size={170} />
+        <h1 className="text-4xl font-extrabold">Session done!</h1>
+      </div>
+      <div className="prize-stats grid w-full grid-cols-3 gap-3">
         <Stat label="stars" value={`⭐ ${log.xpEarned}`} />
         <Stat label="words read" value={`📖 ${log.wordsRead}`} />
         <Stat label="minutes" value={`⏱️ ${Math.max(1, Math.round(log.durationSec / 60))}`} />
@@ -82,14 +85,14 @@ export function SessionComplete() {
       {showEgg && (
         <button onClick={hatch} className="tile w-full flex-col gap-1 bg-gradient-to-b from-sky-100 to-white p-4">
           <div className="text-sm font-bold uppercase text-ink/50">Surprise egg</div>
-          <div className="animate-egg text-7xl">🥚</div>
+          <div className="prize-egg animate-egg" aria-hidden="true" />
           <div className="text-lg font-extrabold text-grape">Tap to hatch!</div>
         </button>
       )}
       {hatched && (
         <button onClick={() => nav('/stickers')} className="tile w-full flex-col gap-1 p-4">
           <div className="text-sm font-bold uppercase text-ink/50">New sticker!</div>
-          <div className="animate-hatch text-7xl">{STICKER_BY_ID[hatched]?.emoji}</div>
+          <div className="prize-sticker animate-hatch text-7xl">{STICKER_BY_ID[hatched]?.emoji}</div>
           <div className="text-2xl font-extrabold">{STICKER_BY_ID[hatched]?.name}</div>
           <div className="text-xs font-bold text-grape">{progress.stickers.length} in your sticker book</div>
         </button>
@@ -150,7 +153,7 @@ export function SessionComplete() {
       )}
       {summary.shieldUsed && <div className="rounded-2xl bg-sky-100 px-4 py-2 text-center font-extrabold text-sky-800">🛡️ Your shield saved your streak!</div>}
       <div className="text-lg font-bold text-ink/60">🔥 {progress.streak.count}-day streak</div>
-      <button onClick={() => nav('/')} className="btn btn-primary mt-2 w-full">
+      <button onClick={() => nav('/', { state: { arrival: summary.completedGroups[0] ?? progress.currentGroup } })} className="btn btn-primary mt-2 w-full">
         Done ✓
       </button>
     </Screen>

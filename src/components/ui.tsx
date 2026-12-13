@@ -85,7 +85,7 @@ export function FloatingStars({ amount, trigger }: { amount: number; trigger: nu
     return () => clearTimeout(t)
   }, [trigger])
   if (!show) return null
-  return <div className="animate-float-up pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 text-3xl font-extrabold text-amber-500">+{amount} ⭐</div>
+  return <div key={trigger} className="star-reward animate-float-up pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 text-3xl font-extrabold text-amber-500">+{amount} ⭐</div>
 }
 
 export function StarCount({ xp }: { xp: number }) {
@@ -97,7 +97,7 @@ export function StarCount({ xp }: { xp: number }) {
 }
 
 export function Screen({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto flex min-h-full w-full max-w-md flex-col ${className}`}>{children}</div>
+  return <div className={`quest-screen mx-auto flex min-h-full w-full max-w-md flex-col ${className}`}>{children}</div>
 }
 
 /** Render a word with its graphemes as separate, tappable, highlightable tiles. */
