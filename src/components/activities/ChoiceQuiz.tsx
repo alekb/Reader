@@ -2,6 +2,7 @@ import {hintFor} from '../../tutor/learning'
 import {useContext} from 'react'
 import {AdvanceQuest} from '../advanceQuest'
 import { useEffect, useRef, useState } from 'react'
+import { cue } from '../cast'
 import type { ReactNode } from 'react'
 import { sfx } from '../../speech/sfx'
 import { stopSpeaking } from '../../speech/tts'
@@ -75,12 +76,13 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
     setTimeout(onDone, 650)
   }
 
-  const tap = (id: string) => {
+  const tap = (id: string, from: Element) => {
     if (phase === 'done' || phase === 'correct') return
     const ms = Date.now() - startRef.current
     if (phase === 'retry') {
       if (id === correctId) {
         sfx.correct()
+        cue('right', from)
         setPicked(id)
         setPhase('correct')
         finish()
@@ -93,6 +95,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
     setPicked(id)
     if (id === correctId) {
       sfx.correct()
+      cue('right', from)
       setPhase('correct')
       if (!answeredRef.current) {
         answeredRef.current = true
@@ -101,13 +104,18 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
       finish()
     } else {
       sfx.wrong()
+      cue('wrong')
       setPhase('wrong')
       if (!answeredRef.current) {
         answeredRef.current = true
         onAnswer(false, ms,id,hints.current)
       }
       stopSpeaking()
-      correction().then(() => setPhase('retry'))
+      const board = from.parentElement
+      correction().then(() => {
+        setPhase('retry')
+        if (board?.isConnected) cue('retry', board.querySelector(':scope > .animate-glow'))
+      })
     }
   }
 
@@ -129,7 +137,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
           return (
             <button
               key={o.id}
-              onClick={() => tap(o.id)}
+              onClick={(e) => tap(o.id, e.currentTarget)}
               className={`tile ${big ? 'min-h-24 text-5xl' : 'min-h-16 text-3xl'} px-2 py-3 font-bold ${cls} ${o.className ?? ''}`}
             >
               {o.label}
@@ -137,7 +145,7 @@ export function ChoiceQuiz({ prompt, options, correctId, onAnswer, onDone, corre
           )
         })}
       </div>
-      <button onClick={() => {hints.current++;prompt()}} className="btn btn-secondary mx-auto mt-2 text-lg" aria-label="Hear again">
+      <button onClick={() => {hints.current++;cue('help');prompt()}} className="btn btn-secondary mx-auto mt-2 text-lg" aria-label="Hear again">
         🔊 Again
       </button>
     </div>

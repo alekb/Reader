@@ -5,6 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
 import { Screen, TopBar } from '../components/ui'
 import { Character } from '../components/Character'
+import { Stage } from '../components/Stage'
+import { cue } from '../components/cast'
 import { say } from '../speech/phonics'
 import { stopSpeaking, warmUp } from '../speech/tts'
 import { sfx } from '../speech/sfx'
@@ -127,6 +129,20 @@ export function MathKingdom() {
           }
         />
         <div className="math-body">
+          {page === 'run' && run && (feedback || current) && (
+            <Stage
+              scene="math"
+              title={check ? 'Discovery' : 'Math quest'}
+              count={Math.min(done.length, run.limit) + ' / ' + run.limit}
+              total={run.limit}
+              reached={Math.min(done.length, run.limit)}
+              turn={run.limit}
+              prop={(_, lit) => (lit ? '💎' : '🪨')}
+              text={feedback ? (feedback.right ? 'We did it!' : 'Let’s look together.') : check ? 'Show me what you know!' : 'What do you think?'}
+              mood={feedback ? (feedback.right ? 'happy' : 'thinking') : 'idle'}
+              compact
+            />
+          )}
           {page === 'home' ? (
             <>
               <div className="math-hero">
@@ -141,7 +157,7 @@ export function MathKingdom() {
                         : 'Discover 20 worlds and earn crystals.'}
                   </p>
                 </div>
-                <Character base={p.character} look={p.look} size={112} mood="happy" />
+                <Character base={p.character} look={p.look} size={150} mood="happy" voice />
               </div>
               {paused ? (
                 <button className="btn btn-primary" onClick={resume}>
@@ -240,7 +256,6 @@ export function MathKingdom() {
             </>
           ) : page === 'run' && feedback ? (
             <div className="math-card" role="status">
-              <Character base={p.character} look={p.look} size={115} mood={feedback.right ? 'happy' : 'thinking'} />
               <h2>{feedback.right ? 'You got it!' : 'Let’s work it out'}</h2>
               <strong className="text-3xl">{feedback.answer}</strong>
               <p>{feedback.text}</p>
@@ -277,12 +292,13 @@ export function MathKingdom() {
               key={current.key}
               m={m}
               audio={audio}
-              submit={(value, help, ms) => {
+              submit={(value, help, ms, from) => {
                 const data = respond(m, current.key, value, help, ms)
                 const e = data.events.at(-1)!
                 update((prev) => (prev === m ? data : respond(prev, current.key, value, help, ms)))
                 stopSpeaking()
                 if (check) {
+                  cue('give', from)
                   if (data.run!.closed) {
                     sfx.fanfare()
                     go('summary')
@@ -297,6 +313,7 @@ export function MathKingdom() {
                   ' ' +
                   (e.right ? '' : 'The answer is ' + q.answer + '.')
                 if (e.right) sfx.correct()
+                cue(e.right ? 'right' : 'wrong', from)
                 show({ text, right: e.right, answer: q.answer, xp: e.xp })
                 if (audio) narrate(text)
               }}
@@ -308,7 +325,7 @@ export function MathKingdom() {
                   <h1>{check ? 'Discovery map' : 'My learning path'}</h1>
                   <p>{check ? 'Practice starting points' : earned + ' ⭐ earned · ' + done.length + ' puzzles'}</p>
                 </div>
-                <Character base={p.character} look={p.look} size={110} mood="happy" />
+                <Character base={p.character} look={p.look} size={150} mood="happy" voice />
               </div>
               {tracks.map((t) => {
                 const r = m.placement[t.name]
@@ -349,7 +366,7 @@ function Puzzle({
 }: {
   m: MathData
   audio: boolean
-  submit: (value: string, help: boolean, ms: number) => void
+  submit: (value: string, help: boolean, ms: number, from?: Element) => void
 }) {
   const run = m.run!
   const { id, index, question: q, diagram, key, seed } = next(m)
@@ -375,10 +392,10 @@ function Puzzle({
     if (audio) narrate(text)
     return () => stopSpeaking()
   }, [text, audio])
-  function send(value: string) {
+  function send(value: string, from?: Element) {
     if (locked.current) return
     locked.current = true
-    submit(value, hint || choices, Date.now() - start)
+    submit(value, hint || choices, Date.now() - start, from)
   }
   return (
     <>
@@ -394,7 +411,7 @@ function Puzzle({
         <button className="tile" onClick={() => narrate(text)}>
           🔊 Hear again
         </button>
-        {(diagram || hint) && q.model && <Model q={q} submit={send} />}
+        {(diagram || hint) && q.model && <Model q={q} submit={(value) => send(value)} />}
         {hint && <p className="math-hint">{(status(m, id).trap && correction(id)) || q.hint}</p>}
         {hint && !test && (
           <button
@@ -451,7 +468,7 @@ function Puzzle({
           ) : (
             <div className="grid grid-cols-2 gap-3 min-w-0">
               {q.choices.map((v) => (
-                <button className="tile math-answer" key={v} onClick={() => send(v)}>
+                <button className="tile math-answer" key={v} onClick={(e) => send(v, e.currentTarget)}>
                   {v}
                 </button>
               ))}
@@ -464,6 +481,7 @@ function Puzzle({
           onClick={() => {
             markHelp()
             help(true)
+            cue('help')
             narrate(q.hint)
           }}
         >

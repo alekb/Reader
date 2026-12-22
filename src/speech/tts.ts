@@ -158,7 +158,7 @@ async function speakNative(text: string, opts: SpeakOptions, gen: number): Promi
  */
 export function speakNow(text: string, opts: SpeakOptions = {}): Promise<void> {
   const gen = generation
-  return isNative ? speakNative(text, opts, gen) : speakWeb(text, opts, gen)
+  return voiced(isNative ? speakNative(text, opts, gen) : speakWeb(text, opts, gen))
 }
 
 /** Speak text, queued after anything already speaking. */
@@ -169,8 +169,8 @@ export function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
     const clip = phraseResolver ? await phraseResolver(text).catch(() => null) : null
     if (gen !== generation) return
     if (clip) await playClip(clip)
-    else if (isNative) await speakNative(text, opts, gen)
-    else await speakWeb(text, opts, gen)
+    else if (isNative) await voiced(speakNative(text, opts, gen))
+    else await voiced(speakWeb(text, opts, gen))
     if (opts.pauseAfter && gen === generation) await sleep(opts.pauseAfter)
   }
   chain = chain.then(run, run)
@@ -180,6 +180,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
 /** Cancel everything queued or playing. */
 export function stopSpeaking() {
   generation++
+  voicing = null
   chain = Promise.resolve()
   if (isNative) TextToSpeech.stop().catch(() => {})
   else if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
@@ -210,11 +211,24 @@ export function currentGeneration() {
   return generation
 }
 
+/** What is audible right now, so the buddy's mouth can follow it. */
+let voicing: object | null = null
+function voiced(sound: Promise<void>): Promise<void> {
+  const token = {}
+  voicing = token
+  return sound.finally(() => {
+    if (voicing === token) voicing = null
+  })
+}
+export function isSpeaking(): boolean {
+  return voicing !== null
+}
+
 // ---- Audio clip playback (recorded sounds) ----
 let currentAudio: HTMLAudioElement | null = null
 
 export function playClip(url: string): Promise<void> {
-  return new Promise((resolve) => {
+  return voiced(new Promise((resolve) => {
     const a = new Audio(url)
     currentAudio = a
     let done = false
@@ -228,7 +242,7 @@ export function playClip(url: string): Promise<void> {
     a.onerror = finish
     a.play().catch(finish)
     setTimeout(finish, 4000)
-  })
+  }))
 }
 
 function stopAudio() {

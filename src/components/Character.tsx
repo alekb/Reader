@@ -2,6 +2,8 @@ import { useEffect, useId, useState, useRef } from 'react'
 import type { CharacterBase } from '../content/characters'
 import { PAINT_BY_ID, SKIN_HIDES_HAT, colorOf, defaultLook, kindOf } from '../content/parts'
 import type { Look, Paint } from '../content/parts'
+import type { Act } from './cast'
+import type { Buddy } from './buddyRenderer'
 import { SkinDefs, skinArt } from './skins'
 import type { SkinArt } from './skins'
 
@@ -16,23 +18,45 @@ interface Props {
   mood?: Mood
   size?: number
   className?: string
+  /** Move the mouth while the app speaks. */
+  voice?: boolean
+  /** Act something out. A new object plays it again. */
+  act?: { name: Act }
+  /** Turn the body, in radians: positive faces right. */
+  facing?: number
 }
 
 export function Character(props: Props) {
   const { size = 160, level = 1, mood = 'idle', className = '' } = props
   const base = Object.hasOwn(GEO, props.base) ? props.base : 'robot'
   const canvas = useRef<HTMLCanvasElement>(null)
+  const buddy = useRef<Buddy | null>(null)
   const [ready, setReady] = useState(false)
+  const { voice = false, act, facing = 0 } = props
   const look = JSON.stringify(props.look ?? defaultLook(base))
+  // Mood, acts and facing reach the living model; only a new look rebuilds it.
+  const now = useRef({ mood, facing })
   useEffect(() => {
     let active = true
-    let release: (() => void) | undefined
     import('./buddyRenderer').then(({ mountBuddy }) => {
       if (!active || !canvas.current) return
-      release = mountBuddy(canvas.current, setReady, base, JSON.parse(look), level, mood)
+      buddy.current = mountBuddy(canvas.current, setReady, voice, base, JSON.parse(look), level, now.current.mood)
+      buddy.current.face(now.current.facing)
     }).catch(() => { if (active) setReady(false) })
-    return () => { active = false; release?.() }
-  }, [base, look, level, mood, size])
+    return () => {
+      active = false
+      buddy.current?.dispose()
+      buddy.current = null
+    }
+  }, [base, look, level, size, voice])
+  useEffect(() => {
+    now.current = { mood, facing }
+    buddy.current?.express(mood)
+    buddy.current?.face(facing)
+  }, [mood, facing])
+  useEffect(() => {
+    if (act) buddy.current?.act(act.name)
+  }, [act])
   const pixels = Math.min(size * 2, 432)
   return (
     <span className={`buddy ${className}`} style={{ width: size, aspectRatio: 1 }}>

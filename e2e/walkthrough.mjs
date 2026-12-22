@@ -45,7 +45,7 @@ if (process.env.SEED) {
 
 await page.goto(base + '/#/')
 if (!process.env.SEED) {
-  await page.waitForSelector('text=Reader Quest')
+  await page.waitForSelector('text=Quest Academy')
   await shot('01-onboarding')
   await page.click('text=Ember')
   await page.fill('input[placeholder="Type your name"]', 'Leo')
@@ -150,7 +150,7 @@ for (let i = 0; i < 160; i++) {
     continue
   }
 }
-await page.waitForSelector('text=Session done!', { timeout: 10000 })
+await page.waitForSelector('text=/Session done!|Time for a break!/', { timeout: 10000 })
 await shot('07-session-done')
 await page.click('text=Done ✓')
 await page.waitForSelector('text=Play')

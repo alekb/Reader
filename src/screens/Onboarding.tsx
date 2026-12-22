@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Character } from '../components/Character'
 import { Screen } from '../components/ui'
+import type { Act } from '../components/cast'
 import { CHARACTERS } from '../content/characters'
 import type { CharacterBase } from '../content/characters'
 import { useProgress } from '../store/progressStore'
@@ -17,6 +18,7 @@ export function Onboarding() {
   /** Other children on this device: a parent is adding one more. */
   const otherCount = useProgress((s) => Object.keys(s.others).length)
   const [name, setName] = useState('')
+  const [hello, setHello] = useState<{ name: Act }>()
   const [base, setBase] = useState<CharacterBase | null>(null)
   // The app was closed while adding a child: back to the children who already play.
   if (needsPick(otherCount + 1)) return <Navigate to="/who" replace />
@@ -33,12 +35,13 @@ export function Onboarding() {
               warmUp()
               sfx.pop()
               setBase(c.base)
+              setHello({ name: 'wave' })
               say(`I'm ${c.name}! ${c.tagline}`)
             }}
             aria-pressed={base === c.base}
-            className={`tile col-span-2 flex-col gap-1 p-2 ${base === c.base ? 'ring-4 ring-grape bg-sun' : ''}`}
+            className={`tile col-span-2 flex-col gap-1 px-0 py-2 ${base === c.base ? 'ring-4 ring-grape bg-sun' : ''}`}
           >
-            <Character base={c.base} mood={base === c.base ? 'happy' : 'idle'} size={90} />
+            <Character base={c.base} mood={base === c.base ? 'happy' : 'idle'} size={112} voice={base === c.base} act={base === c.base ? hello : undefined} />
             <div className="text-lg font-extrabold">{c.name}</div>
           </button>
         ))}

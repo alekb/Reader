@@ -6,7 +6,9 @@ import type { DecodableWord } from '../../content/words'
 import { say, speakSound, speakWord } from '../../speech/phonics'
 import { pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { Mascot, graphemeLabel } from '../ui'
+import { graphemeLabel } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import { shuffleArr } from './ChoiceQuiz'
 import { soundsAlike } from './common'
 import type { ActivityProps } from './common'
@@ -59,11 +61,12 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
   if (!word) return null
   const next = () => (index + 1 >= words.length ? onDone() : setIndex(index + 1))
 
-  const place = (t: Tile) => {
+  const place = (t: Tile, from: Element) => {
     if (state !== 'building' || placed.length >= word.gpcs.length) return
     sfx.tap()
     stopSpeaking()
     speakSound(t.gpcId)
+    cue('give', from)
     const nextPlaced = [...placed, t]
     setPlaced(nextPlaced)
     if (nextPlaced.length === word.gpcs.length) {
@@ -72,11 +75,13 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
         setState('correct')
         advanceQuest()
         sfx.correct()
+        cue('right')
         if (attempt === 0) onResult({ kind: 'build', id: word.word, correct: true, ms: 0, group: word.group })
         speakWord(word.word).then(() => setTimeout(next, 500))
       } else {
         setState('wrong')
         sfx.wrong()
+        cue('wrong')
         if (attempt === 0) onResult({ kind: 'build', id: word.word, correct: false, ms: 0, group: word.group })
         ;(async () => {
           await say('Not quite. Listen:', { pauseAfter: 100 })
@@ -113,7 +118,7 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
 
   return (
     <div className="flex flex-1 flex-col items-center gap-5 px-4 pb-6">
-      <Mascot text={state === 'reveal' ? 'Here it is!' : attempt === 1 ? 'Try again!' : 'Build the word you hear.'} mood={state === 'correct' ? 'happy' : 'idle'} size={80} />
+      <Mascot text={state === 'reveal' ? 'Here it is!' : attempt === 1 ? 'Try again!' : 'Build the word you hear.'} mood={state === 'correct' ? 'happy' : 'idle'} />
       <button
         onClick={() => {
           stopSpeaking()
@@ -142,7 +147,7 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
           <button
             key={t.key}
             disabled={usedKeys.has(t.key) || state !== 'building'}
-            onClick={() => place(t)}
+            onClick={(e) => place(t, e.currentTarget)}
             className={`tile font-letter h-20 min-w-16 px-3 text-4xl font-bold ${usedKeys.has(t.key) ? 'opacity-20' : ''}`}
           >
             {graphemeLabel(t.gpcId, GPC_BY_ID[t.gpcId].grapheme)}

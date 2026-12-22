@@ -5,7 +5,8 @@ import { WORDS } from '../../content/words'
 import { say, speakWord } from '../../speech/phonics'
 import { pause, speak, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { Mascot } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import type { ActivityProps } from './common'
 
@@ -47,10 +48,11 @@ export function TrickyIntro({ word, onIntroduced, onResult, onDone }: Props) {
   if (stage === 'intro') {
     return (
       <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-6">
-        <Mascot text="A heart word! Learn it by heart. ❤️" mood="talking" size={90} />
+        <Mascot text="A heart word! Learn it by heart. ❤️" mood="talking" />
         <button
           onClick={() => {
             sfx.tap()
+            cue('help')
             intro()
           }}
           className="tile w-full max-w-xs flex-col py-6"
@@ -92,9 +94,7 @@ export function TrickyIntro({ word, onIntroduced, onResult, onDone }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-6">
-      <div className="px-4">
-        <Mascot text="Find the heart word!" mood="thinking" size={80} />
-      </div>
+      <Mascot text="Find the heart word!" mood="thinking" />
       <ChoiceQuiz
         questionKey={`tricky-${round}`}
         prompt={async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Character } from '../components/Character'
+import { friendOf, type Act } from '../components/cast'
 import { JourneyMap } from '../components/JourneyMap'
 import { Screen, StarCount } from '../components/ui'
 import { GROUPS } from '../content/gpcs'
@@ -26,6 +27,9 @@ export function Home() {
   const [mood, setMood] = useState<'idle' | 'happy' | 'talking'>('idle')
   const [trickClass, setTrickClass] = useState('')
   const [trickIndex, setTrickIndex] = useState(0)
+  const [act, setAct] = useState<{ name: Act }>()
+  const [friendAct, setFriendAct] = useState<{ name: Act }>()
+  const friend = friendOf(progress.character, progress.currentGroup)
   const now = Date.now()
   const summary = useMemo(() => summarize(progress, now), [progress, now])
   const lp = levelProgress(progress.xp)
@@ -44,6 +48,23 @@ export function Home() {
     if (needsPick(otherCount + 1)) nav('/who', { replace: true })
   }, [otherCount, nav])
 
+  // The two of them greet, wave and giggle while the child looks around.
+  useEffect(() => {
+    let i = 0
+    const timer = setInterval(() => {
+      const move = (['wave', 'giggle', 'listen', 'highfive'] as const)[i++ % 4]
+      setFriendAct({ name: move })
+      setAct({ name: move })
+    }, 5200)
+    return () => clearInterval(timer)
+  }, [])
+
+  const greetFriend = () => {
+    sfx.pop()
+    setFriendAct({ name: 'cheer' })
+    setAct({ name: 'wave' })
+  }
+
   /** Tapping the buddy: it does one of its unlocked tricks. */
   const doTrick = () => {
     warmUp()
@@ -54,6 +75,8 @@ export function Home() {
     setTrickClass('')
     requestAnimationFrame(() => setTrickClass(trick.anim))
     setMood('happy')
+    setAct({ name: trick.id === 'wave' ? 'wave' : 'cheer' })
+    setFriendAct({ name: 'giggle' })
     say(trick.line).then(() => setMood('idle'))
     setTimeout(() => setTrickClass(''), 1600)
   }
@@ -85,9 +108,12 @@ export function Home() {
           </div>
         </div>
         <JourneyMap key={`${progress.id}-${island.id}`} arrival={arrival}>
-          <button onClick={doTrick} className="mx-auto flex flex-col items-center" aria-label="Tap your buddy">
+          <button onClick={greetFriend} className="visitor" aria-label={`Say hi to ${friend.name}`}>
+            <Character base={friend.base} size={150} act={friendAct} facing={0.35} />
+          </button>
+          <button onClick={doTrick} className="host" aria-label="Tap your buddy">
             <div className={trickClass} style={{ transformOrigin: 'center bottom' }}>
-              <Character base={progress.character} look={progress.look} level={lp.level} mood={mood} size={160} />
+              <Character base={progress.character} look={progress.look} level={lp.level} mood={mood} size={216} voice act={act} />
             </div>
           </button>
         </JourneyMap>
