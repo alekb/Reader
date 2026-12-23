@@ -30,6 +30,7 @@ export function setVoiceGender(g: VoiceGender) {
   gender = g
   preferredVoice = pickVoice()
   nativeVoice = null
+  nativeTry = 0
 }
 export function getVoiceGender(): VoiceGender {
   return gender
@@ -39,6 +40,12 @@ export function getVoiceGender(): VoiceGender {
 let phraseResolver: ((text: string) => Promise<string | null>) | null = null
 export function setPhraseResolver(fn: (text: string) => Promise<string | null>) {
   phraseResolver = fn
+}
+
+/** Optional lookup of recorded clips that read a text word by word (set by phonics.ts). */
+let wordResolver: ((text: string) => Promise<string[] | null>) | null = null
+export function setWordResolver(fn: (text: string) => Promise<string[] | null>) {
+  wordResolver = fn
 }
 
 let generation = 0
@@ -117,9 +124,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
-function speakWeb(text: string, opts: SpeakOptions, gen: number): Promise<void> {
+/** Resolves to false when nothing could be heard. */
+function speakWeb(text: string, opts: SpeakOptions, gen: number): Promise<boolean> {
   return new Promise((resolve) => {
-    if (typeof speechSynthesis === 'undefined') return resolve()
+    if (typeof speechSynthesis === 'undefined') return resolve(false)
     const voice = webVoice()
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'en-US'
@@ -127,28 +135,78 @@ function speakWeb(text: string, opts: SpeakOptions, gen: number): Promise<void> 
     u.pitch = opts.pitch ?? 1.05
     if (voice) u.voice = voice
     let done = false
-    const finish = () => {
+    const finish = (heard = true) => {
       if (done) return
       done = true
-      resolve()
+      resolve(heard)
     }
-    u.onend = finish
-    u.onerror = finish
+    u.onend = () => finish()
+    u.onerror = (e) => finish(e.error === 'canceled' || e.error === 'interrupted')
     // Safety: some engines never fire onend.
     setTimeout(finish, Math.max(1500, text.length * 120 + 800))
-    if (gen !== generation) return resolve()
+    if (gen !== generation) return finish()
     speechSynthesis.speak(u)
   })
 }
 
-async function speakNative(text: string, opts: SpeakOptions, gen: number): Promise<void> {
+// The chosen voice can be listed by Android but not downloaded, and US English can
+// be missing where other English is installed. Remember what worked.
+const NATIVE_TRIES = [
+  { lang: 'en-US', chosen: true },
+  { lang: 'en-US', chosen: false },
+  { lang: 'en-GB', chosen: false },
+  { lang: 'en', chosen: false },
+]
+let nativeTry = 0
+let engineWaits = 5
+
+/** Resolves to false when nothing could be heard. */
+async function speakNative(text: string, opts: SpeakOptions, gen: number): Promise<boolean> {
+  for (let i = nativeTry; i < NATIVE_TRIES.length; ) {
+    const { lang, chosen } = NATIVE_TRIES[i]
+    const voice = chosen ? await nativeVoiceIndex() : undefined
+    if (gen !== generation) return true
+    if (chosen && voice === undefined) {
+      i++
+      continue
+    }
+    try {
+      await Promise.race([
+        TextToSpeech.speak({ text, lang, rate: opts.rate ?? baseRate, pitch: opts.pitch ?? 1.05, voice, category: 'playback' }),
+        // Safety: some engines never report the end.
+        sleep(text.length * 200 + 5000),
+      ])
+      // No voice for the chosen gender yet may only mean the list was not ready.
+      if (chosen || i > 1 || nativeVoice) nativeTry = i
+      return true
+    } catch (e) {
+      if (gen !== generation) return true
+      // The engine takes a moment to start after the app opens.
+      if (/initiali[sz]ed/i.test(String((e as Error)?.message))) {
+        if (engineWaits <= 0) return false
+        engineWaits--
+        await sleep(300)
+      } else i++
+    }
+  }
+  return false
+}
+
+/** Whether the last thing the device voice was asked to say could be heard. */
+let deviceVoice: 'unknown' | 'works' | 'silent' = 'unknown'
+export const deviceVoiceState = () => deviceVoice
+
+/** The device voice, or recorded words where the device has none. */
+async function speakDevice(text: string, opts: SpeakOptions, gen: number): Promise<void> {
   if (gen !== generation) return
-  try {
-    const voice = await nativeVoiceIndex()
+  const heard = await voiced(isNative ? speakNative(text, opts, gen) : speakWeb(text, opts, gen))
+  if (gen !== generation) return
+  deviceVoice = heard ? 'works' : 'silent'
+  if (heard) return
+  const clips = wordResolver ? await wordResolver(text).catch(() => null) : null
+  for (const clip of clips ?? []) {
     if (gen !== generation) return
-    await TextToSpeech.speak({ text, lang: 'en-US', rate: opts.rate ?? baseRate, pitch: opts.pitch ?? 1.05, voice, category: 'playback' })
-  } catch {
-    /* ignore */
+    await playClip(clip)
   }
 }
 
@@ -158,7 +216,7 @@ async function speakNative(text: string, opts: SpeakOptions, gen: number): Promi
  */
 export function speakNow(text: string, opts: SpeakOptions = {}): Promise<void> {
   const gen = generation
-  return isNative ? speakNative(text, opts, gen) : speakWeb(text, opts, gen)
+  return speakDevice(text, opts, gen)
 }
 
 /** Speak text, queued after anything already speaking. */
@@ -169,8 +227,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
     const clip = phraseResolver ? await phraseResolver(text).catch(() => null) : null
     if (gen !== generation) return
     if (clip) await playClip(clip)
-    else if (isNative) await speakNative(text, opts, gen)
-    else await speakWeb(text, opts, gen)
+    else await speakDevice(text, opts, gen)
     if (opts.pauseAfter && gen === generation) await sleep(opts.pauseAfter)
   }
   chain = chain.then(run, run)
@@ -180,6 +237,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
 /** Cancel everything queued or playing. */
 export function stopSpeaking() {
   generation++
+  voicing.clear()
   chain = Promise.resolve()
   if (isNative) TextToSpeech.stop().catch(() => {})
   else if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
@@ -210,11 +268,22 @@ export function currentGeneration() {
   return generation
 }
 
+/** What is audible right now, so the buddy's mouth can follow it. */
+const voicing = new Set<object>()
+function voiced<T>(sound: Promise<T>): Promise<T> {
+  const token = {}
+  voicing.add(token)
+  return sound.finally(() => voicing.delete(token))
+}
+export function isSpeaking(): boolean {
+  return voicing.size > 0
+}
+
 // ---- Audio clip playback (recorded sounds) ----
 let currentAudio: HTMLAudioElement | null = null
 
 export function playClip(url: string): Promise<void> {
-  return new Promise((resolve) => {
+  return voiced(new Promise<void>((resolve) => {
     const a = new Audio(url)
     currentAudio = a
     let done = false
@@ -227,8 +296,9 @@ export function playClip(url: string): Promise<void> {
     a.onended = finish
     a.onerror = finish
     a.play().catch(finish)
-    setTimeout(finish, 4000)
-  })
+    // Safety only: a recorded question can last several seconds.
+    setTimeout(finish, 12000)
+  }))
 }
 
 function stopAudio() {

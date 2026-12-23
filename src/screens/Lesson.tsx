@@ -1,5 +1,6 @@
 import { AdvanceQuest } from '../components/advanceQuest'
-import { Adventure } from '../components/Adventure'
+import { questFor } from '../components/quest'
+import { Stage, StageLines, type Line } from '../components/Stage'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { BlendWords } from '../components/activities/BlendWords'
@@ -45,6 +46,7 @@ export function Lesson() {
   const [lesson, setLesson] = useState<LessonPlan | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [quest, setQuest] = useState({ step: -1, wins: 0, last: '' })
+  const [line, setLine] = useState<Line>()
   const [starTrigger, setStarTrigger] = useState(0)
   const [starAmount, setStarAmount] = useState(0)
   const [confirmExit, setConfirmExit] = useState(false)
@@ -223,11 +225,11 @@ export function Lesson() {
           </div>
         }
       />
-      <Adventure step={step} wins={quest.step === stepIndex ? quest.wins : 0} last={quest.step === stepIndex ? quest.last : ''} />
+      <Stage {...questFor(step, quest.step === stepIndex ? quest.wins : 0, quest.step === stepIndex ? quest.last : '')} {...line} turn={lesson.group} />
       <FloatingStars amount={starAmount} trigger={starTrigger} />
       <div className="step-arrival flex flex-1 flex-col" key={stepIndex}>
         <AdvanceQuest.Provider value={() => setQuest((q) => ({ ...q, step: stepIndex, wins: q.step === stepIndex ? q.wins + 1 : 1 }))}>
-          {body}
+          <StageLines value={setLine}>{body}</StageLines>
         </AdvanceQuest.Provider>
       </div>
       {confirmExit && (

@@ -19,7 +19,7 @@ import { useReminders } from '../store/reminderStore'
 import { isParentUnlocked } from './ParentGate'
 import { markPicked } from './WhoIsPlaying'
 import { say } from '../speech/phonics'
-import { stopSpeaking } from '../speech/tts'
+import { deviceVoiceState, stopSpeaking } from '../speech/tts'
 
 type Tab = 'progress' | 'activity' | 'sounds' | 'account' | 'settings'
 
@@ -669,6 +669,18 @@ function SettingsTab() {
   const [backup,showBackup]=useState(()=>!!previousReading(progress))
   const [recovered,markRecovered]=useState(false)
   const [showRecorder, setShowRecorder] = useState(false)
+  const [voiceTest, setVoiceTest] = useState('')
+  const testVoice = async () => {
+    stopSpeaking()
+    setVoiceTest('Listen…')
+    // The name has no recording, so this always uses the device's own voice.
+    await say(`Hello ${progress.childName}, one two three.`)
+    setVoiceTest(
+      deviceVoiceState() === 'silent'
+        ? 'This device has no working voice, so Reader Quest reads with recorded words where it can. For smoother speech, add an English voice in the device settings under Text-to-speech.'
+        : 'The device voice answered. If you heard nothing, turn up the media volume.',
+    )
+  }
   const chooseVoice = (voice: VoiceGender) => {
     setSettings({ voice })
     // Let the parent hear the new voice straight away.
@@ -725,6 +737,14 @@ function SettingsTab() {
           <span>Voice speed</span>
           <input type="range" min={0.6} max={1.2} step={0.05} value={progress.settings.voiceRate} onChange={(e) => setSettings({ voiceRate: Number(e.target.value) })} />
         </label>
+        <button onClick={() => void testVoice()} className="btn btn-secondary mt-2 w-full text-base">
+          🔊 Test the device voice
+        </button>
+        {voiceTest && (
+          <p role="status" className="mt-2 text-sm">
+            {voiceTest}
+          </p>
+        )}
         <button onClick={() => setShowRecorder(!showRecorder)} className="btn btn-secondary mt-2 w-full text-base">
           🎙️ {showRecorder ? 'Hide' : 'Record the sounds in your own voice'}
         </button>

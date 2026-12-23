@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { colorOf, kindOf, PAINT_BY_ID, SKIN_HIDES_HAT, type Look } from '../content/parts'
 import type { CharacterBase } from '../content/characters'
 import type { Mood } from './Character'
+import type { Act } from './cast'
 
 const sphere = new T.SphereGeometry(1, 20, 14)
 const box = new RoundedBoxGeometry(2, 2, 2, 2, 0.62)
@@ -47,7 +48,21 @@ function paint(id: string | null | undefined, fallback: string) {
   return id ? (PAINT_BY_ID[id]?.fill ?? fallback) : fallback
 }
 
-export function buddyModel(base: CharacterBase, look: Look, level: number, mood: Mood) {
+/** What a buddy is doing right now, on top of its idle movement. */
+export interface Acting {
+  act?: Act
+  /** 0 → 1 through the act. */
+  u?: number
+  /** Where the eyes and head turn: -1..1 across and up. */
+  look?: [number, number]
+  /** The app is speaking with this buddy's mouth. */
+  talking?: boolean
+  /** Seconds since the mood last changed. */
+  since?: number
+}
+
+export function buddyModel(base: CharacterBase, look: Look, level: number, startMood: Mood) {
+  let mood = startMood
   const { body, accent } = colorOf(look, base)
   const skin = kindOf(look.skin) ?? ''
   const hat = look.skin && SKIN_HIDES_HAT.has(look.skin) ? null : kindOf(look.hat)
@@ -96,6 +111,8 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
     boots: T.Mesh[] = []
   const eyes: T.Mesh[] = []
   const lids: T.Mesh[] = []
+  const pupils: T.Mesh[] = []
+  const aloof = new Set<T.Object3D>()
   const hands: T.Mesh[] = [],
     wings: T.Mesh[] = []
   const arms: T.Mesh[] = []
@@ -196,13 +213,17 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
     const x = s * (croc ? 23 : monkey ? 17 : 20)
     const y = eyeY
     if (robot) {
-      eyes.push(part(aqua, x, y, z, 6, 12, 3, box))
+      const lamp = part(aqua, x, y, z, 6, 12, 3, box)
+      eyes.push(lamp)
+      pupils.push(lamp)
       for (let k = 0; k < 3; k++) part('#ff677d', s * (30 + k * 4), 8, 50, 1, 3, 1, box, 0.2)
     } else {
       const radius = fuzz ? (s < 0 ? 19 : 15) : monkey ? 12 : dragon ? 13 : 14
       eyes.push(part(snow, x, y, z - 5, radius, radius + (fuzz ? 0 : 3), 9))
       const pupil = part(ink, x - s * 2, y, z + 2, radius * 0.64, dragon ? 12 : radius * 0.69, 5)
-      eyes.push(pupil, part(snow, x - s * 2 - 3, y + 4, z + 7, 3))
+      const glint = part(snow, x - s * 2 - 3, y + 4, z + 7, 3)
+      eyes.push(pupil, glint)
+      pupils.push(pupil, glint)
     }
     lids.push(part(robot ? aqua : ink, x, y, z, 10, 2, 6))
     if (face === 'glasses' || face === 'sunglasses' || (face === 'monocle' && s === 1)) part(ink, x, y, 61, 18, 18, 12, hoop)
@@ -228,23 +249,25 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
   const mouthZ = dragon ? 63 : robot ? 50 : monkey ? 51 : 46
   // Chomp's mouth opens at the jaw. The tongue follows it instead of drawing
   // a second smile through the teeth.
-  const mouth = croc
-    ? part('#fb6381', 0, -19, 69, 18, 4, 2)
-    : part(
-        robot ? aqua : ink,
-        0,
-        (fuzz ? -10 : 0) - (mood === 'sad' ? 7 : 0),
-        mouthZ,
-        fuzz ? 22 : monkey ? 15 : 11,
-        fuzz ? 12 : mood === 'happy' ? 10 : 7,
-        fuzz ? 5 : 12,
-        mood === 'talking' || (fuzz && mood !== 'sad') ? sphere : smile,
-        mood === 'sad' ? 0.4 : Math.PI + 0.4,
-      )
-  if (fuzz && mood !== 'sad') {
-    part('#ff6589', 0, -16, 49, 11, 5, 2)
-    for (const s of [-1, 1]) part(snow, s * 11, -4, 51, 4, 5, 3, box, s * 0.16)
+  const mouth = croc ? part('#fb6381', 0, -19, 69, 18, 4, 2) : part(robot ? aqua : ink, 0, 0, mouthZ, 11, 7, 12, smile)
+  const grin: T.Mesh[] = []
+  if (fuzz) {
+    grin.push(part('#ff6589', 0, -16, 49, 11, 5, 2))
+    for (const s of [-1, 1]) grin.push(part(snow, s * 11, -4, 51, 4, 5, 3, box, s * 0.16))
   }
+  let mouthY = 0
+  /** Shape the mouth for the mood, or open it to speak. `open` is 0..1. */
+  function speak(talking: boolean, open = 0.5) {
+    if (croc) return
+    const sad = mood === 'sad' && !talking
+    const round = talking || (fuzz && !sad)
+    mouth.geometry = round ? sphere : smile
+    mouth.position.y = mouthY + (fuzz ? -10 : 0) - (sad ? 7 : 0)
+    mouth.scale.set(fuzz ? 22 : monkey ? 15 : 11, talking ? (fuzz ? 5 : 2) + open * 9 : fuzz ? 12 : mood === 'happy' ? 10 : 7, fuzz ? 5 : 12)
+    mouth.rotation.z = sad ? 0.4 : Math.PI + 0.4
+    grin.forEach((m) => (m.visible = !sad))
+  }
+  speak(mood === 'talking')
   if (skin === 'pirate' || hat === 'pirate') {
     part(skin === 'pirate' ? ink : cap, 0, 60, 2, 58, 17, 42, box)
     part(snow, 0, 62, 45, 11, 11, 8, star)
@@ -285,21 +308,23 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
     part(cloth, x, -46, 40, r, r, 6, outfit === 'shield' ? box : sphere)
     part(snow, x, -46, 47, r * 0.7, r * 0.7, 6, star)
   }
-  if (aura === 'ring' || level >= 5) part(gold, 0, 0, -50, 88, 88, 9, hoop)
+  if (aura === 'ring' || level >= 5) aloof.add(part(gold, 0, 0, -50, 88, 88, 9, hoop))
   if (aura || level >= 3)
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5
       const c = aura === 'rainbow' ? rainbow[i % 5] : aura === 'fire' ? red : aura === 'bubbles' ? aqua : gold
-      part(
-        c,
-        86 * Math.cos(a),
-        82 * Math.sin(a),
-        -8,
-        6,
-        aura === 'lightning' ? 16 : 7,
-        5,
-        aura === 'bubbles' ? sphere : aura === 'fire' || aura === 'lightning' ? cone : star,
-        0.4,
+      aloof.add(
+        part(
+          c,
+          86 * Math.cos(a),
+          82 * Math.sin(a),
+          -8,
+          6,
+          aura === 'lightning' ? 16 : 7,
+          5,
+          aura === 'bubbles' ? sphere : aura === 'fire' || aura === 'lightning' ? cone : star,
+          0.4,
+        ),
       )
     }
   // Rigid pieces are parented to bones so hands, props and sleeves move together.
@@ -426,13 +451,92 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
       : []
   const antenna = root.children.find((o) => robot && o.position.y === 81)
   const swing = skin === 'racer' ? 6 : skin === 'astro' ? 1.3 : skin === 'ninja' ? 4 : 2.5
-  function pose(t: number) {
+  // Everything above the neck turns together, so a buddy can look around, nod
+  // and tilt its head. Auras and drifting effects stay with the body.
+  horns.forEach((h) => (h.position.y += stage * 2))
+  // The aura always faces the child, however far the buddy turns.
+  const aura3d = joint(0, 0, 0, ...aloof)
+  aloof.add(aura3d)
+  effects.forEach((m) => aloof.add(m))
+  const neck = -20
+  const head = joint(0, neck, 0)
+  for (const piece of [...root.children]) {
+    const { y, z } = piece.position
+    if (piece === head || aloof.has(piece)) continue
+    if (piece === jaw || (y > -14.5 && z > -17) || (y > -26 && z > 34)) head.attach(piece)
+  }
+  if (!croc) mouthY = -neck
+  const homes = pupils.map((p) => p.position.clone())
+  const half = Math.PI
+  /** Arms (z lifts sideways, x swings forward), head and feet for each act. */
+  function perform(act: Act, u: number, t: number) {
+    const ease = Math.max(0, Math.min(1, u * 6, (1 - u) * 6))
+    const lift = (i: number, up: number, forward = 0) => {
+      shoulders[i].rotation.z += (i ? 1 : -1) * up * ease
+      shoulders[i].rotation.x -= forward * ease
+      shoulders[i].position.z = 24 * ease
+    }
+    if (act === 'walk') {
+      boots.forEach((boot, i) => {
+        const step = t * 13 + i * half
+        boot.position.z = 8 + 15 * Math.sin(step) * ease
+        boot.position.y = -76 + 9 * Math.max(0, Math.cos(step)) * ease
+        shoulders[i].rotation.x += 0.75 * Math.sin(step + half) * ease
+      })
+      root.position.y += 3 * Math.abs(Math.sin(t * 13)) * ease
+    } else if (act === 'cheer') {
+      for (const i of [0, 1]) lift(i, 1.6 + 0.28 * Math.sin(t * 17 + i))
+      head.rotation.x -= 0.16 * ease
+    } else if (act === 'wave') {
+      lift(1, 1.55 + 0.45 * Math.sin(t * 13))
+      head.rotation.z += 0.12 * ease
+    } else if (act === 'highfive') {
+      for (const i of [0, 1]) lift(i, 1.45, 0.5)
+    } else if (act === 'point') {
+      lift(1, 0.55, 0.95 + 0.25 * Math.sin(t * 8))
+      head.rotation.x += 0.12 * ease
+    } else if (act === 'listen') {
+      lift(1, 1.4, 0.35)
+      head.rotation.z -= 0.2 * ease
+      head.rotation.y += 0.25 * ease
+    } else if (act === 'oops') {
+      lift(0, 1.4, 0.5)
+      head.rotation.z += 0.17 * ease
+      head.rotation.y += 0.22 * Math.sin(t * 9) * ease
+    } else if (act === 'nod') {
+      head.rotation.x += 0.24 * Math.sin(u * half * 4)
+    } else {
+      head.rotation.z += 0.13 * Math.sin(t * 24) * ease
+      root.scale.y *= 1 + 0.035 * Math.sin(t * 24) * ease
+      for (const i of [0, 1]) lift(i, 0.3, 0.8)
+    }
+  }
+  /** Change the mood without rebuilding the buddy. */
+  function express(next: Mood) {
+    mood = next
+    speak(mood === 'talking')
+  }
+  function pose(t: number, { act, u = 0, look: [lx, ly] = [0, 0], talking = false, since = t }: Acting = {}) {
+    const aloud = talking || mood === 'talking'
+    speak(aloud, 0.5 + 0.5 * Math.sin(t * 15) * Math.cos(t * 6.3))
+    head.rotation.set(-ly * 0.26, lx * 0.5, (mood === 'thinking' ? 0.1 : 0) + 0.035 * Math.sin(t * 1.3))
+    pupils.forEach((p, i) => {
+      const reachX = robot ? 7 : fuzz ? 5 : 3.6
+      p.position.set(homes[i].x + lx * reachX, homes[i].y + ly * reachX * 0.8, homes[i].z)
+    })
+    boots.forEach((boot) => {
+      boot.position.y = -76
+      boot.position.z = 8
+    })
+    shoulders.forEach((b) => {
+      b.rotation.x = 0
+      b.position.z = 0
+    })
     const happy = mood === 'happy'
     const beat = Math.sin(t * swing)
-    const jump = happy ? Math.sin(Math.min(1, t / 1.2) * Math.PI) : 0
+    const jump = happy ? Math.sin(Math.min(1, since / 1.2) * Math.PI) : 0
     shoulders.forEach((b, i) => (b.rotation.z = (i ? 1 : -1) * (0.15 * beat + jump * 1.55)))
-    horns.forEach((h) => (h.position.y = 58 + stage * 2))
-    if (jaw) jaw.rotation.x = happy || mood === 'talking' ? Math.abs(beat) * 0.12 : 0
+    if (jaw) jaw.rotation.x = aloud ? 0.17 * Math.abs(Math.sin(t * 9)) : happy ? Math.abs(beat) * 0.12 : 0
     bats.forEach((pair) => pair.forEach((wing, i) => (wing.rotation.z = (i ? 1 : -1) * (1.3 + 0.55 * Math.sin(t * 9)))))
     if (skin === 'astro') boots.forEach((boot, i) => (boot.position.z = 8 + beat * (i ? 13 : -13)))
     if (skin === 'pirate') root.rotation.z += jump * 0.26
@@ -461,8 +565,8 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
       root.scale.y *= 1 + 0.045 * beat
       root.scale.x *= 1 - 0.035 * beat
     }
-    if (monkey && happy) root.rotation.x += Math.PI * 2 * Math.min(t / 1.2, 1)
-    if (skin === 'ninja' && happy) root.rotation.y += Math.PI * 2 * Math.min(t / 0.9, 1)
+    if (monkey && happy) root.rotation.x += Math.PI * 2 * Math.min(since / 1.2, 1)
+    if (skin === 'ninja' && happy) root.rotation.y += Math.PI * 2 * Math.min(since / 0.9, 1)
     if (skin === 'hero' || skin === 'astro') root.position.y += beat * 5
     if (skin === 'racer') root.rotation.z += 0.09 * beat
     effects.forEach((m, i) => {
@@ -473,6 +577,8 @@ export function buddyModel(base: CharacterBase, look: Look, level: number, mood:
       m.visible = happy || !!skin
       m.rotation.z = a
     })
+    if (act) perform(act, u, t)
+    aura3d.rotation.y = -root.rotation.y
   }
-  return { pose, root, eyes, lids, arms, mouth, dispose: () => materials.forEach((m) => m.dispose()) }
+  return { pose, express, head, root, eyes, lids, arms, mouth, dispose: () => materials.forEach((m) => m.dispose()) }
 }

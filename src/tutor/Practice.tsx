@@ -7,6 +7,8 @@ import { shuffle } from '../engine/lessonBuilder'
 import { hintFor, priority } from './learning'
 import { sfx } from '../speech/sfx'
 
+import { Stage } from '../components/Stage'
+import { cue } from '../components/cast'
 import { train } from './train'
 type Card = { skill: string; prompt: string; choices: string[]; why: string; sound?: string; audio?: boolean }
 function card(skill: string, prompt: string, choices: string, why: string, audio = false): Card {
@@ -176,10 +178,11 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const good = c.choices[0]
   const identify = ['letterName', 'word', 'transfer', 'tricky', 'oral', 'Irregular spelling'].includes(c.skill)
   const item = c.sound ?? (identify ? good : c.prompt)
-  function choose(choice: string, now: number) {
+  function choose(choice: string, now: number, from: Element) {
     const right = choice === good
     if (!selected) study(c.skill, item, right, help, now - at.current, hintFor(good, choice))
     if (test) {
+      cue('give', from)
       const errors = right ? misses : misses + 1
       const ok = right && !help && c.sound ? [...passed, c.sound] : passed
       pass(ok)
@@ -195,6 +198,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       return
     }
     pick(choice)
+    cue(right ? 'right' : 'wrong', c.audio ? null : from)
     if (right) sfx.correct()
     else {
       stopSpeaking()
@@ -203,6 +207,18 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   }
   return (
     <>
+      <Stage
+        scene={test ? 'rescue' : mode === 'sounds' ? 'safari' : 'cave'}
+        title={test ? 'Island search' : mode === 'sounds' ? 'Sound Garden' : 'Knowledge Galaxy'}
+        count={i + ' / ' + cards.length}
+        total={cards.length}
+        reached={selected === good ? i + 1 : i}
+        turn={cards.length}
+        prop={(_, lit) => (lit ? '🌸' : '🌱')}
+        text={test ? 'Show me what you know!' : selected === good ? 'You found it!' : selected ? 'Try with me!' : 'Listen with me!'}
+        mood={selected === good ? 'happy' : 'idle'}
+        compact
+      />
       <h2>
         {test ? 'Find your starting island' : mode === 'sounds' ? 'Listen closely' : 'Knowledge Galaxy'} · {i + 1}/{cards.length}
       </h2>
@@ -211,6 +227,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
         className="tile"
         onClick={() => {
           hint(help + 1)
+          cue('help')
           ask()
         }}
       >
@@ -228,12 +245,12 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
             >
               🔊 {n + 1}
             </button>
-            <button disabled={selected === good} className="tile flex-1" onClick={() => choose(option, Date.now())}>
+            <button disabled={selected === good} className="tile flex-1" onClick={(e) => choose(option, Date.now(), e.currentTarget)}>
               Pick {n + 1}
             </button>
           </div>
         ) : (
-          <button className="tile font-letter text-2xl" disabled={selected === good} key={option} onClick={() => choose(option, Date.now())}>
+          <button className="tile font-letter text-2xl" disabled={selected === good} key={option} onClick={(e) => choose(option, Date.now(), e.currentTarget)}>
             {GPC_BY_ID[option]?.grapheme ?? option}
           </button>
         ),
@@ -279,15 +296,44 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
   }, [word])
   return (
     <>
-      <h2>Sound Train</h2>
+      <Stage
+        scene="train"
+        title="Sound Train"
+        count={i + (done ? 1 : 0) + ' / ' + deck.length}
+        total={deck.length}
+        reached={i + (done ? 1 : 0)}
+        turn={1}
+        text={done ? 'All aboard!' : attempts ? 'Count each sound with me!' : 'One car for each sound!'}
+        mood={done ? 'happy' : 'idle'}
+        compact
+        ground={
+          <div key={i} className={'train' + (done ? ' departing' : '')}>
+            <span>🚂</span>
+            {Array.from({ length: cars }, (_, n) => (
+              <span key={n}>
+                🚃{done && <em>{GPC_BY_ID[sounds[n]].grapheme}</em>}
+              </span>
+            ))}
+          </div>
+        }
+      />
       <p>Add one carriage for each sound you hear.</p>
-      <button className="tile" onClick={() => speakWord(word)}>
+      <button className="tile" onClick={() => {
+        cue('help')
+        void speakWord(word)
+      }}>
         🔊 Hear the word
       </button>
-      <p className="text-4xl">🚂{'🚃'.repeat(cars)}</p>
+      <p role="status">
+        {cars} {cars === 1 ? 'carriage' : 'carriages'}
+      </p>
       <div className="flex gap-2">
         {[-1, 1].map((d) => (
-          <button key={d} className="tile flex-1" disabled={done || cars + d < 0 || cars + d > 6} onClick={() => add(cars + d)}>
+          <button key={d} className="tile flex-1" disabled={done || cars + d < 0 || cars + d > 6} onClick={() => {
+            add(cars + d)
+            sfx.pop()
+            cue('give')
+          }}>
             {d > 0 ? '+ Add' : '− Remove'}
           </button>
         ))}
@@ -319,9 +365,11 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
             tries(attempts + 1)
             if (cars === sounds.length) {
               finish(true)
+              cue('right')
               sfx.correct()
             } else {
               add(0)
+              cue('wrong')
               void say('One car for each sound. Listen.')
               for (const id of sounds) void speakSound(id, { pauseAfter: 380 })
             }

@@ -4,7 +4,8 @@ import { TRICKY_WORDS } from '../../content/trickyWords'
 import { WORDS } from '../../content/words'
 import type { ReviewItem } from '../../engine/lessonBuilder'
 import { say, speakSound, speakWord } from '../../speech/phonics'
-import { Mascot, graphemeLabel } from '../ui'
+import { graphemeLabel } from '../ui'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import { makeQueue, pickSoundDistractors, requeue } from './common'
 import type { ActivityProps } from './common'
@@ -73,9 +74,7 @@ export function SpeedSounds({ items, knownGpcIds, knownTricky, onResult, onDone 
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-6">
-      <div className="px-4">
-        <Mascot text={isRetest ? 'One more time!' : 'Quick! Which one?'} mood="idle" size={90} />
-      </div>
+      <Mascot text={isRetest ? 'One more time!' : 'Quick! Which one?'} mood="idle" />
       <ChoiceQuiz
         questionKey={`${index}-${item.type}-${item.id}`}
         prompt={question.prompt}

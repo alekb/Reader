@@ -3,6 +3,7 @@ import { Box3 } from 'three'
 import { CHARACTERS } from '../content/characters'
 import { defaultLook, PARTS } from '../content/parts'
 import { buddyModel } from './buddyModel'
+import { ACTS, friendOf, type Act } from './cast'
 
 it.each(CHARACTERS)('fits every costume and accessory to $name', ({ base }) => {
   const look = defaultLook(base)
@@ -45,5 +46,38 @@ it('preserves distinct face and limb proportions in matching costumes', () => {
       return proportions.join('/')
     })
     expect(new Set(profiles).size, skin ?? 'classic').toBe(CHARACTERS.length)
+  }
+})
+
+it.each(CHARACTERS)('acts, looks and talks as $name, then returns to rest', ({ base }) => {
+  const model = buddyModel(base, defaultLook(base), 5, 'idle')
+  const stance = () => {
+    model.root.rotation.set(0, 0, 0)
+    model.root.position.set(0, 0, 0)
+    model.root.scale.setScalar(1)
+    const at: number[] = []
+    return (pose: () => void) => {
+      pose()
+      model.root.traverse((o) => at.push(...o.position.toArray(), o.rotation.x, o.rotation.y, o.rotation.z))
+      return at.map((n) => n.toFixed(4)).join()
+    }
+  }
+  const rest = stance()(() => model.pose(1))
+  for (const act of Object.keys(ACTS) as Act[]) {
+    expect(stance()(() => model.pose(1, { act, u: 0.4 })), act).not.toBe(rest)
+    expect(stance()(() => model.pose(1)), act).toBe(rest)
+  }
+  expect(stance()(() => model.pose(1, { look: [1, -1] }))).not.toBe(rest)
+  model.express('happy')
+  model.express('idle')
+  expect(stance()(() => model.pose(1))).toBe(rest)
+  model.dispose()
+})
+
+it('never brings the child’s own buddy along as the friend', () => {
+  for (const { base } of CHARACTERS) {
+    const friends = Array.from({ length: 16 }, (_, i) => friendOf(base, i + 1).base)
+    expect(friends).not.toContain(base)
+    expect(new Set(friends).size).toBe(4)
   }
 })

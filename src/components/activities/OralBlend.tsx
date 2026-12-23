@@ -3,7 +3,7 @@ import type { DecodableWord } from '../../content/words'
 import { WORDS } from '../../content/words'
 import { say, soundOut, speakWord } from '../../speech/phonics'
 import { pause } from '../../speech/tts'
-import { Mascot } from '../ui'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import type { ActivityProps } from './common'
 
@@ -47,9 +47,7 @@ export function OralBlend({ words, onResult, onDone }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-6">
-      <div className="px-4">
-        <Mascot text="Listen to my robot talk. What word is it?" mood="talking" size={90} />
-      </div>
+      <Mascot text="Robot talk! What word is it?" mood="talking" />
       <ChoiceQuiz
         questionKey={`${index}-${word.word}`}
         prompt={question.prompt}

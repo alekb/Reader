@@ -9,7 +9,9 @@ import { makeNonsenseWord } from '../../engine/nonsense'
 import { say, speakSound, speakWord } from '../../speech/phonics'
 import { pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { GraphemeTiles, Mascot, graphemeLabel } from '../ui'
+import { GraphemeTiles, graphemeLabel } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import type { ActivityProps } from './common'
 
@@ -123,7 +125,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
   if (phase === 'read') {
     return (
       <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-6">
-        <Mascot text={alien ? '👽 Alien word! Can you read it?' : 'Sound it out, then say it fast!'} mood="idle" size={80} />
+        <Mascot text={alien ? '👽 Alien word! Can you read it?' : 'Sound it out, then say it fast!'} mood="idle" />
         {alien && <div className="rounded-full bg-violet-200 px-4 py-1 text-sm font-extrabold text-violet-800">ALIEN WORD · not a real word</div>}
         <div className="my-4">
           <GraphemeTiles
@@ -132,6 +134,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
             onTap={(i) => {
               prompts.current++
               sfx.tap()
+              cue('help')
               stopSpeaking()
               setActive(i)
               speakSound(word.gpcs[i]).then(() => setActive(null))
@@ -172,9 +175,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-6">
-      <div className="px-4">
-        <Mascot text="Prove it!" mood="thinking" size={80} />
-      </div>
+      <Mascot text="Prove it!" mood="thinking" />
       <ChoiceQuiz
         questionKey={`check-${index}`}
         prompt={check.prompt}

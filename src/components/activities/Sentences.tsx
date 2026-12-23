@@ -5,7 +5,8 @@ import { isTricky, sentenceWords, wordGpcs } from '../../engine/lessonBuilder'
 import { say, speakSound, speakWord } from '../../speech/phonics'
 import { pause, speak, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { Mascot } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import type { ActivityProps } from './common'
 
@@ -39,6 +40,7 @@ export function Sentences({ sentences, onResult, onDone }: Props) {
   const helpWord = async (i: number) => {
     stopSpeaking()
     sfx.tap()
+    cue('help')
     setActiveWord(i)
     const w = toks[i].word
     if (isTricky(w)) {
@@ -82,7 +84,7 @@ export function Sentences({ sentences, onResult, onDone }: Props) {
   if (phase === 'read') {
     return (
       <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-6">
-        <Mascot text="Read it! Tap a word if you get stuck." mood="idle" size={80} />
+        <Mascot text="Read it! Tap a word if you get stuck." mood="idle" />
         <div className="flex w-full flex-wrap justify-center gap-x-3 gap-y-4 rounded-3xl bg-white px-4 py-6 shadow-md">
           {toks.map((t, i) => (
             <button
@@ -119,9 +121,7 @@ export function Sentences({ sentences, onResult, onDone }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-6">
-      <div className="px-4">
-        <Mascot text="Which picture matches?" mood="thinking" size={80} />
-      </div>
+      <Mascot text="Which picture matches?" mood="thinking" />
       <ChoiceQuiz
         questionKey={`sent-${index}`}
         prompt={() => say('Tap the picture that matches the sentence.')}

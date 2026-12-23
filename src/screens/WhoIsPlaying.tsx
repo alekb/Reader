@@ -47,7 +47,7 @@ export function WhoIsPlaying() {
             }}
             className="tile flex-col gap-1 p-3"
           >
-            <Character base={c.character} look={c.look} level={levelFor(c.xp)} size={110} />
+            <Character base={c.character} look={c.look} level={levelFor(c.xp)} size={145} />
             <div className="max-w-full truncate text-2xl font-extrabold">{c.childName}</div>
             <div className="text-sm font-bold text-amber-600">⭐ {c.xp}</div>
           </button>

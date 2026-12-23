@@ -4,7 +4,9 @@ import { decodableWords } from '../../content/words'
 import { say, speakLetterName, speakSound, speakWord } from '../../speech/phonics'
 import { pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { Mascot, graphemeLabel } from '../ui'
+import { graphemeLabel } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import { pickSoundDistractors } from './common'
 import type { ActivityProps } from './common'
@@ -80,10 +82,11 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   if (stage === 'intro') {
     return (
       <div className="flex flex-1 flex-col items-center gap-4 px-4 pb-6">
-        <Mascot text={`New sound! Tap the card to hear it.`} mood="talking" size={90} />
+        <Mascot text={`New sound! Tap the card to hear it.`} mood="talking" />
         <button
           onClick={() => {
             sfx.tap()
+            cue('help')
             introduceSpeech()
           }}
           className="tile w-full max-w-xs flex-col gap-1 py-6"
@@ -126,7 +129,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
     const txt = texts[traceIndex]
     return (
       <div className="flex flex-1 flex-col items-center gap-3 px-4 pb-6">
-        <Mascot text={traceIndex === 0 ? `Watch, then write it and say "${label}"` : 'Now the capital letter!'} mood="idle" size={80} />
+        <Mascot text={traceIndex === 0 ? `Watch, then write it and say "${label}"` : 'Now the capital letter!'} mood="idle" compact />
         <LetterTrace
           key={txt}
           text={txt}
@@ -134,6 +137,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
           onFirstStroke={() => speakSound(gpcId)}
           onDone={(clean) => {
             onResult({ kind: 'trace', id: gpcId, correct: clean, ms: 0 })
+            cue('right')
             speakSound(gpcId)
             if (traceIndex + 1 < texts.length) setTraceIndex(traceIndex + 1)
             else {
@@ -150,9 +154,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   if (stage === 'find') {
     return (
       <div className="flex flex-1 flex-col gap-3 pb-6">
-        <div className="px-4">
-          <Mascot text="Which one makes this sound?" mood="thinking" size={80} />
-        </div>
+        <Mascot text="Which one makes this sound?" mood="thinking" />
         <ChoiceQuiz
           questionKey={`find-${findRound}`}
           prompt={() => speakSound(gpcId)}
@@ -182,9 +184,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   if (stage === 'findInWord' && wordQuestion) {
     return (
       <div className="flex flex-1 flex-col gap-3 pb-6">
-        <div className="px-4">
-          <Mascot text={`Which word has "${label}" in it?`} mood="thinking" size={80} />
-        </div>
+        <Mascot text={`Which word has "${label}" in it?`} mood="thinking" />
         <ChoiceQuiz
           questionKey="findInWord"
           prompt={async () => {

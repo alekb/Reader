@@ -5,7 +5,8 @@ import { GPC_BY_ID } from '../../content/gpcs'
 import { graphemeLabel, traceTexts } from '../../content/graphemes'
 import { say, speakSound } from '../../speech/phonics'
 import { stopSpeaking } from '../../speech/tts'
-import { Mascot } from '../ui'
+import { cue } from '../cast'
+import { Mascot } from '../Stage'
 import type { ActivityProps } from './common'
 import { LetterTrace } from './LetterTrace'
 
@@ -33,13 +34,14 @@ export function WriteAgain({ gpcId, onWritten, onResult, onDone }: Props) {
   const txt = texts[index]
   return (
     <div className="flex flex-1 flex-col items-center gap-3 px-4 pb-6">
-      <Mascot text={index === 0 ? `Let's write "${label}" again. Watch first!` : 'Now the capital letter!'} mood="idle" size={80} />
+      <Mascot text={index === 0 ? `Let's write "${label}" again. Watch first!` : 'Now the capital letter!'} mood="idle" compact />
       <LetterTrace
         key={txt}
         text={txt}
         onDemo={() => speakSound(gpcId)}
         onDone={(clean) => {
           onResult({ kind: 'trace', id: gpcId, correct: clean, ms: 0 })
+          cue('right')
           speakSound(gpcId)
           if (index + 1 < texts.length) setIndex(index + 1)
           else {

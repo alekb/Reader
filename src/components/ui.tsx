@@ -1,9 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Character } from './Character'
-import type { Mood } from './Character'
-import { levelFor } from '../content/parts'
-import { useProgress } from '../store/progressStore'
 
 export function TopBar({ title, onBack, right, progress }: { title?: string; onBack?: () => void; right?: ReactNode; progress?: number }) {
   return (
@@ -20,23 +16,6 @@ export function TopBar({ title, onBack, right, progress }: { title?: string; onB
       {progress != null && (
         <div className="mx-4 mb-2 h-3 overflow-hidden rounded-full bg-ink/10">
           <div className="h-full rounded-full bg-leaf transition-all duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** The mascot with a speech bubble. */
-export function Mascot({ text, mood = 'idle', size = 120, onTap }: { text?: string; mood?: Mood; size?: number; onTap?: () => void }) {
-  const progress = useProgress((s) => s.progress)
-  if (!progress) return null
-  return (
-    <div className="flex items-end gap-2" onClick={onTap}>
-      <Character base={progress.character} look={progress.look} level={levelFor(progress.xp)} mood={mood} size={size} />
-      {text && (
-        <div className="relative mb-6 max-w-[60vw] rounded-3xl bg-white px-4 py-3 text-lg font-bold text-ink shadow-md">
-          <span className="absolute -left-2 bottom-4 h-4 w-4 rotate-45 bg-white" />
-          {text}
         </div>
       )}
     </div>
@@ -85,7 +64,7 @@ export function FloatingStars({ amount, trigger }: { amount: number; trigger: nu
     return () => clearTimeout(t)
   }, [trigger])
   if (!show) return null
-  return <div key={trigger} className="star-reward animate-float-up pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 text-3xl font-extrabold text-amber-500">+{amount} ⭐</div>
+  return <div key={trigger} className="star-reward animate-float-up pointer-events-none absolute left-1/2 top-[56%] -translate-x-1/2 text-3xl font-extrabold text-amber-500">+{amount} ⭐</div>
 }
 
 export function StarCount({ xp }: { xp: number }) {

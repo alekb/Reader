@@ -61,6 +61,7 @@ const partsMod = await server.ssrLoadModule('/src/content/parts.ts')
 const stickersMod = await server.ssrLoadModule('/src/content/stickers.ts')
 const lessonMod = await server.ssrLoadModule('/src/engine/lessonBuilder.ts')
 const nonsenseMod = await server.ssrLoadModule('/src/engine/nonsense.ts')
+const { phrases: SPOKEN_PHRASES, words: SPOKEN_WORDS } = (await server.ssrLoadModule('/src/speech/clipList.ts')).clipList()
 await server.close()
 
 const { GPCS, ALPHABET } = gpcsMod
@@ -97,6 +98,7 @@ function collectPhrases() {
   }
   walk(path.resolve('src/components'))
   walk(path.resolve('src/screens'))
+  walk(path.resolve('src/tutor'))
   const set = new Set()
   const re = /\b(?:say|speak)\(\s*'([^'`$\\]+)'/g
   for (const f of files) {
@@ -129,6 +131,7 @@ function collectPhrases() {
   for (const g of GPCS) set.add(`like ${g.keyword}`)
   for (const t of TRICKY_WORDS) set.add(t.example)
   for (const s of SENTENCES) set.add(s.text)
+  for (const p of SPOKEN_PHRASES) set.add(p)
   return [...set].filter((p) => p.trim().length > 0)
 }
 
@@ -438,6 +441,7 @@ if (want('words')) {
   for (const g of GPCS) words.add(g.keyword)
   for (const t of TRICKY_WORDS) words.add(t.word.toLowerCase())
   for (const s of SENTENCES) for (const w of lessonMod.sentenceWords(s.text)) words.add(w)
+  for (const w of SPOKEN_WORDS) words.add(w)
   for (const w of words) {
     const safe = w.replace(/[^a-z']/g, '')
     if (!safe) continue
