@@ -247,8 +247,12 @@ describe('clear questions', () => {
         expect(q.text).not.toMatch(/ · |[●★▲■✿]/)
         // “1 apples”
         expect(q.text + ' ' + q.hint).not.toMatch(/(?<![\d.,/−-]|\d )\b1 (?!is\b)[a-z]+s\b/)
+        for (const t of [q.explain, ...q.choices]) expect(t, id).not.toMatch(/(?<![\d.,/−-]|\d )\b1 (?!(is|makes|gives|times|leaves|equals|plus|counts)\b)[a-z]+s\b/)
         if (!q.action && !/^(Count the|Round|Write) /.test(q.text)) expect(q.text).toContain('?')
       })
+  })
+  it('opens the clock lesson for clocks, and unit lessons for units', () => {
+    expect(['hour', 'half', 'time-hourto', 'measure-footmixed'].map(lessonFor)).toEqual(['clock', 'clock', 'unit-hour', 'unit-foot'])
   })
   it('shows whatever a question points at', () => {
     for (const id of skills)

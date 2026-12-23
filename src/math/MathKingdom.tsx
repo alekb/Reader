@@ -11,7 +11,7 @@ import { say } from '../speech/phonics'
 import { readable } from '../speech/spoken'
 import { deviceVoiceState, stopSpeaking, warmUp } from '../speech/tts'
 import { sfx } from '../speech/sfx'
-import { title, world, worlds, generate } from './curriculum'
+import { asksName, title, world, worlds, generate, type Question } from './curriculum'
 import {
   answers,
   begin,
@@ -39,6 +39,10 @@ const narrate = (text: string) => {
 }
 type ScreenName = 'course' | 'home' | 'run' | 'summary' | 'world' | 'lab' | 'replace'
 type Mission = { mode: Mode; focus: string }
+/** The right answer. A named shape is shown with its name, for children who cannot read it. */
+function Solved({ q }: { q: Question }) {
+  return asksName(q) ? <Choice q={q} value={q.answer} solved /> : <MathText text={q.answer} />
+}
 export function MathKingdom() {
   const p = useProgress((s) => s.progress)!
   const m = p.math ?? initial
@@ -51,7 +55,7 @@ export function MathKingdom() {
   const [now] = useState(Date.now)
   const [audio, sound] = useState(true)
   const [strategy, selectStrategy] = useState('')
-  const [feedback, show] = useState<{ text: string; right: boolean; answer: string; xp: number }>()
+  const [feedback, show] = useState<{ text: string; right: boolean; q: Question; xp: number }>()
   const run = m.run
   const paused = run && !run.closed
   const panel = useRef<HTMLDivElement>(null)
@@ -257,7 +261,7 @@ export function MathKingdom() {
             <div className="math-card" role="status">
               <h2>{feedback.right ? 'You got it!' : 'Let’s work it out'}</h2>
               <strong className="text-3xl">
-                <MathText text={feedback.answer} />
+                <Solved q={feedback.q} />
               </strong>
               <p>
                 <MathText text={feedback.text} />
@@ -326,10 +330,10 @@ export function MathKingdom() {
                   (e.trap && status(data, e.id).trap ? (correction(e.id) ?? '') + ' ' : '') +
                   q.explain.replace(/[^.!?]$/, '$&.') +
                   ' ' +
-                  (e.right ? '' : q.text.endsWith('Is Bongo right?') ? 'Bongo is ' + (q.answer === 'Yes' ? 'right.' : 'not right.') : 'The answer is ' + q.answer + '.')
+                  (e.right ? '' : q.text.endsWith('Is Bongo right?') ? 'Bongo is ' + (q.answer === 'Yes' ? 'right.' : 'not right.') : 'The answer is ' + (asksName(q) ? 'the ' : '') + q.answer + '.')
                 if (e.right) sfx.correct()
                 cue(e.right ? 'right' : 'wrong', from)
-                show({ text, right: e.right, answer: q.answer, xp: e.xp })
+                show({ text, right: e.right, q, xp: e.xp })
                 if (audio) narrate(text)
               }}
             />
@@ -468,7 +472,7 @@ function Puzzle({
               <MathText text={sample.explain} />
             </p>
             <strong>
-              Answer · <MathText text={sample.answer} />
+              Answer · <Solved q={sample} />
             </strong>
           </aside>
         )}

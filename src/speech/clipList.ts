@@ -24,7 +24,7 @@ export function clipList(): { phrases: string[]; words: string[] } {
   const phrases = new Set<string>()
   const words = new Set([...NUMBER_WORDS, 'o'])
   const learn = (text: string) => spokenWords(text).forEach((w) => words.add(w))
-  learn('The answer is. Bongo is not right.')
+  learn('The answer is. The answer is the. Bongo is not right.')
   for (const id of skills) {
     if (gradeOf(id) >= READS_ALONE) continue
     learn(correction(id) ?? '')

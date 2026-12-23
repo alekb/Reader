@@ -27,7 +27,7 @@ const pictured = {
   tenmore: make('Ten more, ten less', 'Here is 34. 3 tens and 4 ones.', 'Ten more adds one ten. 44.', 'Ten less takes one ten away. 24. The ones never change.'),
   bigger: make('Which number is greater?', '42 or 39? Look at the tens first.', '4 tens is more than 3 tens. So 42 is greater.', 'Are the tens the same? Then look at the ones.'),
   digits: make('Every digit has a place', 'Each digit has its own place.', 'The 4 is in the hundreds place. It is worth 400.', 'No tens? Write 0 there to keep the place.'),
-  shift: make('Ten times as much', 'Each place is worth 10 times the place on its right.', 'Times 10 moves every digit one place left. 6 becomes 60.', 'Times 100 moves them two places. 6 becomes 600.'),
+  shift: make('Ten times as much', 'Each place is worth 10 times the place on its right.', 'Times 10 moves every digit one place left. 6 becomes 60.', 'Times 100 moves them two places. 6 becomes 600. Count the zeros to know how far.'),
   round: make('Rounding', '38 is between 30 and 40.', 'It is closer to 40. So 38 rounds to 40.', 'Right in the middle? 35 rounds up to 40.'),
 
   // Adding and taking away
@@ -208,7 +208,7 @@ const routes: [Pictured, RegExp][] = [
   ['more', /^(compare|garden-(big|little)\d+)$/],
   ['conserve', /^conserve$/],
   ['count', /^(small|count|build|count-touch\d+)$/],
-  ['one', /^(order|number-(more|less)\d+|count-step-?1by1)$/],
+  ['one', /^(order|number-(more|less)\d+)$/],
   ['jumps', /^(skip|count-step.*)$/],
   ['tenmore', /^number-ten(more|less)$/],
   ['teens', /^number-teens$/],
@@ -248,10 +248,10 @@ const routes: [Pictured, RegExp][] = [
   ['fracmulti', /^fraction-×/],
   ['fracdiv', /^fraction-÷/],
   ['decfrac', /^(tenths|hundredths|decimal-fraction\d)$/],
-  ['decimal', /^decimal-(digit|value)\d$/],
+  ['decimal', /^decimal-(digit|value|build)\d$/],
   ['decadd', /^(decadd|decimal-[+−]\d)$/],
   ['deccompare', /^decimal-compare\d$/],
-  ['decmul', /^(decmul|decimal-(×|build)\d)$/],
+  ['decmul', /^(decmul|decimal-×\d)$/],
   ['decdiv', /^decimal-÷\d$/],
   ['ratio', /^(ratio|ratio-(scale|split|combine)\d+)$/],
   ['rate', /^(rate|real-unit-cost|real-constant-speed|data-mean-from-total)$/],
@@ -348,8 +348,9 @@ const routes: [Pictured, RegExp][] = [
 const found = new Map<string, Topic | undefined>()
 export function lessonFor(id: string): Topic {
   if (!found.has(id)) {
+    const route = routes.find(([, ids]) => ids.test(id))?.[0]
     const unit = id.replace(/^(measure|time|money)-(?=[a-z]+$)|(to|from|mixed)$/g, '')
-    found.set(id, unit in units ? `unit-${unit}` : routes.find(([, ids]) => ids.test(id))?.[0])
+    found.set(id, route ?? (unit in units ? `unit-${unit}` : undefined))
   }
   return found.get(id)!
 }

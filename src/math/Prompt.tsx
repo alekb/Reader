@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Question } from './curriculum'
+import { asksName, type Question } from './curriculum'
 import { Polygon } from './Models'
 import { SHAPES } from './shapes'
 
@@ -80,7 +80,7 @@ export function Picture({ q, example = false }: { q: Question; example?: boolean
   )
 }
 
-export function Choice({ q, value }: { q: Question; value: string }) {
+export function Choice({ q, value, solved }: { q: Question; value: string; solved?: boolean }) {
   if (q.groups?.[value])
     return (
       <span className="group">
@@ -102,8 +102,7 @@ export function Choice({ q, value }: { q: Question; value: string }) {
       </span>
     )
   if (SIDES[value] || SHAPES[value]) {
-    // "Which one is the cone?" would be answered by the word alone.
-    const named = !q.text.startsWith('Which one is the')
+    const named = solved || !asksName(q)
     return (
       <span className="grid justify-items-center gap-1" role={named ? undefined : 'img'} aria-label={named ? undefined : value}>
         {SHAPES[value] ? <Shape name={value} width={76} /> : <Polygon sides={SIDES[value]} width={64} />}

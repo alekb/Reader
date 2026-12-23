@@ -69,6 +69,10 @@ export type Prompt = {
   /** Says what the model below it shows. */
   caption?: string
 }
+/** "1 cube", "3 cubes" */
+const amount = (x: number | string, one: string) => x + ' ' + one + (Number(x) === 1 ? '' : 's')
+/** The picture is the answer, so a word under it would give it away. */
+export const asksName = (q: { text: string }) => q.text.startsWith('Which one is the')
 export type Question = Prompt & {
   title: string
   text: string
@@ -317,7 +321,7 @@ export function generate(id: string, seed: number, story = false): Question {
         plus(10 * a + c, 10 * b + 5),
         10 * sum + c + 5,
         'Exchange ten single cubes for a rod.',
-        c + 5 + ' ones become 1 ten and ' + (c - 5) + ' ones.',
+        c + 5 + ' ones become 1 ten and ' + amount(c - 5, 'one') + '.',
         'blocks',
         [sum, c + 5],
       )
@@ -370,7 +374,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'What number do the blocks show?',
         large,
         'Each rod is worth ten.',
-        t + ' tens plus ' + u + ' ones make ' + large + '.',
+        amount(t, 'ten') + ' plus ' + amount(u, 'one') + ' make ' + large + '.',
         'blocks',
         [t, u],
       )
@@ -380,7 +384,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'Build ' + large + ' using tens and ones.',
         large,
         'Use one rod for each ten.',
-        t + ' rods and ' + u + ' cubes make ' + large + '.',
+        amount(t, 'rod') + ' and ' + amount(u, 'cube') + ' make ' + large + '.',
         'blocks',
         [0, 0],
         [],
@@ -577,7 +581,7 @@ export function generate(id: string, seed: number, story = false): Question {
         money(large / 10) + ' + 0.0' + b + ' = ?',
         money((10 * large + b) / 100),
         'Align the decimal points.',
-        'Add ' + b + ' hundredths.',
+        'Add ' + amount(b, 'hundredth') + '.',
         undefined,
         [],
         [money((large + b) / 10), money(large / 10), money((large + b) / 100)],
@@ -621,7 +625,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'What is ' + 25 * b + '% of ' + 4 * c + '?',
         b * c,
         '25 percent is one quarter.',
-        'One quarter is ' + c + '. Take ' + b + ' quarters.',
+        'One quarter is ' + c + '. Take ' + amount(b, 'quarter') + '.',
       )
     case 'sale':
       return q(
@@ -785,7 +789,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'How many cents altogether?',
         price + b,
         'Count the fives first.',
-        price + ' cents plus ' + b + ' cents.',
+        price + ' cents plus ' + amount(b, 'cent') + '.',
         'coins',
         [k, b],
       )
@@ -956,7 +960,7 @@ export function generate(id: string, seed: number, story = false): Question {
         a + ' − ' + c + ' = ?',
         a - c,
         'Move left past zero.',
-        c - a + ' steps below zero.',
+        amount(c - a, 'step') + ' below zero.',
         'line',
         [a, -c],
         [c - a, a + c, 0],
@@ -989,7 +993,7 @@ export function generate(id: string, seed: number, story = false): Question {
         a + ' friends each shake hands with every other friend once. How many handshakes?',
         (a * (a - 1)) / 2,
         'Count pairs without counting anyone twice.',
-        a + ' times ' + (a - 1) + ' counts each pair twice. Halve it.',
+        a + ' × ' + (a - 1) + ' counts each pair twice. Halve it.',
       )
     case 'outfits':
       return q(
@@ -1120,10 +1124,10 @@ export function transfer(id: string, seed: number) {
         a + ' × ' + (+answer + 1),
       ])
     case 'blocks':
-      return plain('What is ' + answer + ' made of?', answer[0] + ' tens and ' + answer[1] + ' ones', [
-        answer[0] + ' tens and ' + answer[1] + ' ones',
-        answer[0] + ' ones',
-        answer[1] + ' hundreds',
+      return plain('What is ' + answer + ' made of?', amount(answer[0], 'ten') + ' and ' + amount(answer[1], 'one'), [
+        amount(answer[0], 'ten') + ' and ' + amount(answer[1], 'one'),
+        amount(answer[0], 'one'),
+        amount(answer[1], 'hundred'),
       ])
     case 'half':
       return plain('Which time is half past ' + a + '?', answer, [a + ':15', a + ':45', answer])
@@ -1154,7 +1158,7 @@ export function transfer(id: string, seed: number) {
     text: original.text + ' Bongo says “' + proposed + '”. Is Bongo right?',
     choices: ['Yes', 'No'],
     answer: proposed === answer ? 'Yes' : 'No',
-    explain: original.explain + ' The answer is ' + answer + '.',
+    explain: original.explain.replace(/[^.!?]$/, '$&.') + ' The answer is ' + answer + '.',
     trap: undefined,
   }
 }

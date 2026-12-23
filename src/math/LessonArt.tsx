@@ -1582,7 +1582,7 @@ function Units({ unit, s }: { unit: string; s: number }) {
       ))}
       <Box x={262} y={92} w={44} h={30} fill={GREEN} label={extra} on={s > 2} delay={0.3} />
       <T x={264} y={67} size={smalls.length > 9 ? 10 : 12} on={s > 2}>{extra === 1 ? small : smalls}</T>
-      <T x={150} y={142} size={18}>
+      <T x={150} y={142} size={smalls.length + many.length > 14 ? 15 : 18}>
         {[`1 ${one} = ${size} ${smalls}`, `${size} + ${size} = ${2 * size} ${smalls}`, `${2 * size} ${smalls} = 2 ${many}`, `${2 * size} + ${extra} = ${2 * size + extra} ${smalls}`][s]}
       </T>
     </>

@@ -613,7 +613,7 @@ for (const [key, base, parts, sizes] of [
             return [
               (s ? 'Which is more of the same cake, ' : 'Which fraction is greater, ') + f + ' or ' + v + '/' + d + '?',
               Math.max(v, a) + '/' + d,
-              'Compare ' + a + ' and ' + v + ' pieces of equal size.',
+              'Compare ' + a + ' and ' + many(v, 'piece') + ' of equal size.',
               [f, v + '/' + d],
             ]
           }
@@ -718,7 +718,9 @@ for (const [area, unit, small, k, g] of conversions) {
     r = plural(spelled(small)),
     rule = 'One ' + spelled(unit) + ' equals ' + k + ' ' + r + '. ',
     // Small amounts while a child still adds the groups up.
-    most = g < 3 ? 5 : g < 4 && k !== 100 ? 4 : 9
+    early = g < 4 && k !== 100,
+    least = early ? 1 : 2,
+    most = early ? (k > 12 ? 4 : 5) : 9
   units[unit] = { one: spelled(unit), many: l, small: spelled(small), smalls: r, size: k }
   for (const dir of ['to', 'from', 'mixed']) {
     add(
@@ -728,7 +730,8 @@ for (const [area, unit, small, k, g] of conversions) {
       dir === 'mixed' ? 'Combine ' + l + ' and ' + r : dir === 'to' ? l + ' to ' + r : r + ' to ' + l,
       rule + (dir === 'from' ? 'See how many groups fit.' : dir === 'to' ? 'Count that many for each ' + spelled(unit) + '.' : 'Change the ' + l + ' first. Then add the extra ' + r + '.'),
       (n, s) => {
-        const a = n(2, most),
+        const a = n(least, most),
+          big = a === 1 ? spelled(unit) : l,
           b = dir === 'mixed' ? n(1, k - 1) : 0,
           v = a * k + b
         return [
@@ -737,10 +740,10 @@ for (const [area, unit, small, k, g] of conversions) {
               ? 'How many ' + l + ' are the same as ' + v + ' ' + r + '?'
               : v + ' ' + r + ' = ? ' + l
             : s
-              ? 'How many ' + r + ' are in ' + a + ' ' + l + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + '?'
-              : a + ' ' + l + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + ' = ? ' + r,
+              ? 'How many ' + r + ' are in ' + a + ' ' + big + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + '?'
+              : a + ' ' + big + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + ' = ? ' + r,
           dir === 'from' ? a : v,
-          rule + a + ' groups of ' + k + ' make ' + a * k + (b ? '. ' + b + ' more makes ' + v : '') + '.',
+          rule + many(a, 'group') + ' of ' + k + (a === 1 ? ' makes ' : ' make ') + a * k + (b ? '. ' + b + ' more makes ' + v : '') + '.',
           // Using ten instead of the real number of units, or adding where it should multiply.
           dir === 'from' ? [a - 1, a * 10, a + 1] : dir === 'to' ? [a * (k === 10 ? 100 : 10), a + k, v + k] : [a + b, v - b, a * 10 + b],
         ]
@@ -1344,7 +1347,7 @@ for (const most of [true, false])
   })
 add('data', 2, 'tally', 'Read tally marks', 'Each crossed group is five. Count by fives, then count the rest.', (n) => {
   const x = n(4, 19)
-  return ['How many do these marks show?', x, Math.floor(x / 5) + ' groups of 5 and ' + (x % 5) + ' more make ' + x + '.', undefined, undefined, undefined, { figure: ['tally', x] }]
+  return ['How many do these marks show?', x, many(Math.floor(x / 5), 'group') + ' of 5 and ' + (x % 5) + ' more make ' + x + '.', undefined, undefined, undefined, { figure: ['tally', x] }]
 })
 add('data', 3, 'graphtotal', 'All the votes on a graph', 'Find each bar. Then add all three.', (n) => {
   const v = [n(2, 9), n(2, 9), n(2, 9)]
