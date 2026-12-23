@@ -10,6 +10,7 @@ const COUNTERS = /[●★▲■✿]/g
 export function readable(text: string): string {
   return text
     .replace(COUNTERS, ' ')
+    .replace(/\$(\d[\d,.]*\d|\d)/g, '$1 dollars')
     .replace(/(?:\b[A-Z]:\s*)+$/, '') // "A: ●  B: ● ●" with the counters gone
     .replace(/=\s*\?(?=\s+[a-z])/gi, '= how many')
     .replace(/(^|[\s=])\?(?=\s*[+×=/÷−]|\s|$)/g, '$1which number')
@@ -50,6 +51,7 @@ export function spokenWords(text: string): string[] {
   return [...plain.matchAll(/(\d+):(\d\d)|(\d+)(?:\.(\d+))?|[a-z]+(?:'[a-z]+)*/g)].flatMap(([word, hour, minute, whole, part]) => {
     if (hour) return [...numberWords(+hour), ...(minute === '00' ? ["o'clock"] : minute[0] === '0' ? ['o', ONES[+minute]] : numberWords(+minute))]
     if (whole) return [...(whole.length > 12 ? digits(whole) : numberWords(+whole)), ...(part ? ['point', ...digits(part)] : [])]
-    return [word]
+    // Recorded under this spelling, which sounds the same.
+    return [word.replace(/^((?:centi|milli|kilo)?)meter(s?)$/, '$1metre$2')]
   })
 }

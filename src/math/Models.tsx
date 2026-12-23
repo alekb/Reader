@@ -111,6 +111,43 @@ export function Blocks({ tens, ones }: { tens: number; ones: number }) {
     </div>
   )
 }
+export function Polygon({ sides, width = 135 }: { sides: number; width?: number }) {
+  const point = (i: number) => {
+    const turn = ((i + (sides === 4 ? 0.5 : 0)) * 2 * Math.PI) / sides
+    return 50 + 46 * Math.sin(turn) + ',' + (50 - 46 * Math.cos(turn))
+  }
+  return (
+    <svg width={width} viewBox="0 0 100 100" className="mx-auto" aria-hidden="true">
+      <polygon fill={blue} points={range(sides).map(point).join(' ')} />
+    </svg>
+  )
+}
+/** One jump along the line, from a number the question gives to the one it asks for. */
+function NumberLine({ from, jump }: { from: number; jump: number }) {
+  const to = from + jump
+  const lo = Math.min(from, to) - 1,
+    hi = Math.max(from, to) + 1
+  const x = (v: number) => 14 + ((v - lo) * 272) / (hi - lo)
+  return (
+    <svg viewBox="0 0 300 92" role="img" aria-label={'Number line. Start at ' + from + ' and jump ' + Math.abs(jump) + (jump < 0 ? ' back' : ' forward')}>
+      <path d="M4 58 H296" stroke="#282160" strokeWidth="3" strokeLinecap="round" />
+      {range(hi - lo + 1).map((i) => (
+        <g key={i}>
+          <path d={'M' + x(lo + i) + ' 51 V65'} stroke="#282160" strokeWidth="2" />
+          <text x={x(lo + i)} y="82" textAnchor="middle" fontSize={hi - lo > 9 ? 11 : 15} fontWeight="800" fill={lo + i === to ? '#c2410c' : '#282160'}>
+            {lo + i === to ? '?' : String(lo + i).replace('-', '−')}
+          </text>
+        </g>
+      ))}
+      <path d={'M' + x(from) + ' 50 Q' + (x(from) + x(to)) / 2 + ' 4 ' + x(to) + ' 50'} fill="none" stroke={orange} strokeWidth="3" />
+      <circle cx={x(from)} cy="58" r="6" fill={blue} />
+      <circle cx={x(to)} cy="58" r="6" fill={orange} />
+      <text x={(x(from) + x(to)) / 2} y="16" textAnchor="middle" fontSize="15" fontWeight="800" fill="#282160">
+        {(jump < 0 ? '− ' : '+ ') + Math.abs(jump)}
+      </text>
+    </svg>
+  )
+}
 export function Model({ q, submit }: { q: Question; submit?: (v: string) => void }) {
   const [a, b, c] = q.values
   const [x, X] = useState(0),
@@ -227,26 +264,23 @@ export function Model({ q, submit }: { q: Question; submit?: (v: string) => void
       case 'chart':
       case 'bars':
         return q.values.map((v, i) => (
-          <div className="bar" key={i} style={{ width: (90 * v) / Math.max(...q.values) + '%', backgroundColor: [blue, orange, '#0d897a'][i] }}>
-            {q.model === 'chart' ? range(v).map((j) => <i key={j} />) : v}
+          <div className="flex items-center gap-2" key={i}>
+            {q.labels && <b className="bar-name">{q.labels[i]}</b>}
+            <div className="min-w-0 flex-1">
+              <div
+                className="bar"
+                style={{
+                  width: (100 * v) / Math.max(...q.values) + '%',
+                  backgroundColor: q.labels?.[i] === 'Red' ? '#d13a3a' : [blue, orange, '#0d897a'][i],
+                }}
+              >
+                {q.model === 'chart' ? range(v).map((j) => <i key={j} />) : q.labels?.[0] === 'Blue' && q.labels[1] === 'Orange' ? '' : v}
+              </div>
+            </div>
           </div>
         ))
       case 'shape':
-        return (
-          <svg width="135" viewBox="0 0 100 100" className="mx-auto">
-            <polygon
-              fill={blue}
-              points={range(a)
-                .map((i) =>
-                  [
-                    50 + 46 * Math.sin(((i + (a === 4 ? 0.5 : 0)) * 2 * Math.PI) / a),
-                    50 - 46 * Math.cos(((i + (a === 4 ? 0.5 : 0)) * 2 * Math.PI) / a),
-                  ].join(','),
-                )
-                .join(' ')}
-            />
-          </svg>
-        )
+        return <Polygon sides={a} />
       case 'ruler':
         return (
           <div className="flex mx-auto w-fit">
@@ -256,11 +290,7 @@ export function Model({ q, submit }: { q: Question; submit?: (v: string) => void
           </div>
         )
       case 'line':
-        return (
-          <div>
-            {a} {b < 0 ? '←' : '→'} {Math.abs(b)} steps
-          </div>
-        )
+        return <NumberLine from={a} jump={b} />
       case 'coins':
         return (
           <div className="beads">
@@ -276,11 +306,12 @@ export function Model({ q, submit }: { q: Question; submit?: (v: string) => void
           </div>
         )
       case 'pattern':
-        return <div className="text-2xl">{range(a).map((i) => (i % 2 ? '🟠' : '🔵'))}</div>
+        return <div className="text-2xl">{range(a).map((i) => (i % 2 ? '🟠' : '🔵'))} ❓</div>
     }
   }
   return (
     <div className="model">
+      {q.caption && <small>{q.caption}</small>}
       {model()}
       {q.action && submit && (
         <button className="btn btn-primary w-full" disabled={share && left > 0} onClick={() => submit(String(value))}>

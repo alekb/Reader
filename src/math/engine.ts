@@ -172,18 +172,25 @@ export function answers(m: MathData) {
 export function probe(list: string[], events: Answer[]) {
   let low = 0,
     high = list.length - 1
-  let i = Math.floor(list.length / 4)
+  // Open with something easy, then climb in big steps: a four-year-old should not meet Grade 4 first.
+  const easy = list.filter((id) => gradeOf(id) === 0).length + list.filter((id) => gradeOf(id) === 1).length / 2
+  let i = Math.floor(easy)
   let misses = 0
+  let grade = -1
   for (const e of events) {
     const index = list.indexOf(e.id)
     if (index < 0) continue
-    if (e.right && !e.help) low = Math.max(low, index + 1)
-    else {
+    if (e.right && !e.help) {
+      low = Math.max(low, index + 1)
+      grade = Math.max(grade, gradeOf(e.id))
+    } else {
       high = Math.min(high, index)
       misses++
     }
     i = Math.floor((low + high) / 2)
   }
+  // Half of a long list can be five grades up. Climb two at a time.
+  if (grade >= 0) i = Math.max(low, Math.min(i, list.filter((id) => gradeOf(id) <= grade + 2).length - 1))
   return list[low === 0 && misses >= 3 ? 0 : Math.min(high, i)]
 }
 export function starting(m: MathData, list: string[], name: string) {
@@ -261,8 +268,6 @@ export function next(m: MathData) {
         'array',
         'total',
         'story',
-        'area',
-        'perimeter',
         'change',
         'order',
         'skip',

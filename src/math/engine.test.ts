@@ -137,3 +137,71 @@ describe('combined course', () => {
     expect(status(mergeMath(merged, m), 'sum')).toEqual(status(m, 'sum'))
   })
 })
+
+import male from '../../public/audio/male/manifest.json'
+import female from '../../public/audio/manifest.json'
+import { READS_ALONE } from './course'
+import { spokenWords } from '../speech/spoken'
+describe('clear questions', () => {
+  const each = (id: string, check: (q: ReturnType<typeof generate>) => void) => {
+    for (let i = 0; i < 30; i++) for (const q of [generate(id, 8753 * i), generate(id, 8753 * i, true), transfer(id, 8753 * i)]) check(q)
+  }
+  it('asks in whole sentences, or in one equation', () => {
+    for (const id of skills)
+      each(id, (q) => {
+        expect(q.text).not.toMatch(/ · |[●★▲■✿]/)
+        // “1 apples”
+        expect(q.text + ' ' + q.hint).not.toMatch(/(?<![\d.,/−-]|\d )\b1 (?!is\b)[a-z]+s\b/)
+        if (!q.action && !/^(Count the|Round|Write) /.test(q.text)) expect(q.text).toContain('?')
+      })
+  })
+  it('shows whatever a question points at', () => {
+    for (const id of skills)
+      each(id, (q) => {
+        if (/^Which group|How many (dots|flowers)|^Count the|^What comes next|^How many cents in all/.test(q.text)) expect(q.show ?? q.groups).toBeTruthy()
+        if (/this (rectangle|shape)|the (strip|blocks|spinner|circle is)|votes did|^What time is it\?/.test(q.text)) expect(q.model).toBeTruthy()
+        for (const [name, things] of Object.entries(q.groups ?? {})) expect(name + things.length).toMatch(/^[AB][1-9]/)
+      })
+    // The picture is part of these questions, so no turn of a mission may hide it.
+    for (const id of ['area', 'corner', 'length', 'graph', 'tens', 'geometry-sides', 'data-graphmore']) {
+      let m = begin(initial, 'lesson', id, 1)
+      for (let i = 0; i < 6; i++) {
+        const now = next(m)
+        if (now.id === id && now.question.model) expect(now.diagram).toBe(true)
+        m = solve(m)
+      }
+    }
+  })
+  it('offers the group with more as the answer', () => {
+    for (const id of ['garden-big20', 'garden-little20', 'compare'])
+      for (let i = 0; i < 40; i++) {
+        const { groups, answer } = generate(id, 977 * i)
+        const [a, b] = [groups!.A.length, groups!.B.length]
+        expect(answer).toBe(a > b === (id !== 'garden-little20') ? 'A' : 'B')
+      }
+  })
+  it('keeps young children to numbers of their grade', () => {
+    for (const id of skills.filter((v) => gradeOf(v) < READS_ALONE)) each(id, (q) => expect(q.text.replaceAll('$10.', '')).not.toMatch(/\d\.\d/))
+    for (const id of ['place-digit1', 'place-value1']) each(id, (q) => expect(Number(q.text.match(/\d+/)![0])).toBeLessThan(100))
+    expect(gradeOf('add-start5')).toBe(2)
+  })
+  it('has a recording of every word a young child hears', () => {
+    const missing = new Set<string>()
+    for (const id of skills.filter((v) => gradeOf(v) < READS_ALONE))
+      each(id, (q) => {
+        for (const w of spokenWords(q.text + ' ' + q.hint)) if (!(w in female.words) || !(w in male.words)) missing.add(w)
+      })
+    expect([...missing]).toEqual([])
+  })
+  it('opens a first check gently and climbs at most two grades at a time', () => {
+    let m = begin(initial, 'full', '', 1)
+    const best: Record<number, number> = {}
+    for (let i = 0; i < 35; i++) {
+      const grade = gradeOf(next(m).id)
+      if (i < 3) expect(grade).toBeLessThanOrEqual(2)
+      if (i >= 7) expect(grade).toBeLessThanOrEqual(best[i % 7] + 2)
+      best[i % 7] = Math.max(best[i % 7] ?? 0, grade)
+      m = solve(m)
+    }
+  })
+})

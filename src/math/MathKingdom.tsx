@@ -27,6 +27,7 @@ import {
   type Mode,
 } from './engine'
 import { Model } from './Models'
+import { Choice, MathText, Picture, Words } from './Prompt'
 import { Lab } from './Lab'
 import './math.css'
 
@@ -249,8 +250,12 @@ export function MathKingdom() {
           ) : page === 'run' && feedback ? (
             <div className="math-card" role="status">
               <h2>{feedback.right ? 'You got it!' : 'Let’s work it out'}</h2>
-              <strong className="text-3xl">{feedback.answer}</strong>
-              <p>{feedback.text}</p>
+              <strong className="text-3xl">
+                <MathText text={feedback.answer} />
+              </strong>
+              <p>
+                <MathText text={feedback.text} />
+              </p>
               {feedback.right && done.length % 3 === 0 && (
                 <>
                   <b>How did you solve it?</b>
@@ -399,7 +404,8 @@ function Puzzle({
       </div>
       <progress aria-label="Mission progress" value={index} max={run.limit} />
       <div className="math-card">
-        <h2>{text}</h2>
+        <Words text={text} />
+        <Picture q={q} />
         {(gradeOf(id) < READS_ALONE || deviceVoiceState() !== 'silent') && (
           <button className="tile" onClick={() => narrate(text)}>
             🔊 Hear again
@@ -421,10 +427,15 @@ function Puzzle({
         {example && (
           <aside className="math-hint">
             <b>Example</b>
-            <p>{sample.text}</p>
+            <Words text={sample.text} />
+            <Picture q={sample} example />
             {sample.model && !sample.action && <Model q={sample} />}
-            <p>{sample.explain}</p>
-            <strong>Answer · {sample.answer}</strong>
+            <p>
+              <MathText text={sample.explain} />
+            </p>
+            <strong>
+              Answer · <MathText text={sample.answer} />
+            </strong>
           </aside>
         )}
         {!q.action &&
@@ -463,7 +474,7 @@ function Puzzle({
             <div className="grid grid-cols-2 gap-3 min-w-0">
               {q.choices.map((v) => (
                 <button className="tile math-answer" key={v} onClick={(e) => send(v, e.currentTarget)}>
-                  {v}
+                  <Choice q={q} value={v} />
                 </button>
               ))}
             </div>
