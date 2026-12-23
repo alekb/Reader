@@ -68,7 +68,7 @@ export function createWorld(canvas: HTMLCanvasElement, start: number, landed: (i
     if (sea || name === 'jungle') tree(-1.65, -0.65, 1.35, true)
     if (['meadow', 'forest', 'jungle', 'pond'].includes(name)) tree(-1.6, -0.6, 1.1)
     if (['jungle', 'forest', 'meadow'].includes(name)) tree(1.62, -0.92, name === 'forest' ? 1.5 : 0.85)
-    if (['mountain', 'peaks', 'volcano'].includes(name)) {
+    if (['mountain', 'peaks', 'volcano', 'cliffs'].includes(name)) {
       for (const s of [-1, 1]) {
         const h = s === 1 && name !== 'peaks' ? 1.35 : 2.25
         add(island, cone, '#71648f', s * 1.2, 0.2 + h / 2, -0.87, 1.02, h, 1)

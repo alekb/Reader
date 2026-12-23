@@ -8,6 +8,7 @@
  */
 import { gradeOf, READS_ALONE } from '../math/course'
 import { generate, skills, transfer } from '../math/curriculum'
+import { lessonFor, lessons, type Topic } from '../math/lessons'
 import { STICKERS } from '../content/stickers'
 import { books, littleBooks } from '../tutor/books'
 import { NUMBER_WORDS, readable, spokenWords } from './spoken'
@@ -40,6 +41,12 @@ export function clipList(): { phrases: string[]; words: string[] } {
     const spoken = new Set([...versions].filter((t) => !EMOJI.test(t)).map(readable))
     for (const t of [...(spoken.size <= MOST_VERSIONS ? spoken : []), ...[...hints].map(readable)]) phrases.add(t)
   }
+  // Short lessons are fixed lines, so each gets a clip, whatever the grade below READS_ALONE.
+  for (const topic of new Set<Topic>(skills.filter((id) => gradeOf(id) < READS_ALONE).map(lessonFor)))
+    for (const line of lessons[topic].lines) {
+      phrases.add(readable(line))
+      learn(line)
+    }
   for (const b of [...books, ...littleBooks]) learn([...b.pages, b.question, b.answer, b.other].join(' '))
   // Named when tapped, so each needs a clip of its own ("ice cream").
   for (const s of STICKERS) words.add(s.name.toLowerCase())

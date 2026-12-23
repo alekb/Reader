@@ -1,4 +1,4 @@
-import {mergeMath} from '../math/engine'
+import {mergeMath,upgradeMath} from '../math/engine'
 import {mergeTutor} from '../tutor/learning'
 /**
  * Cloud persistence: Firestore documents under users/{uid}.
@@ -165,7 +165,7 @@ function decodeProgress(raw:unknown){
   const revision=Math.max(0,...Object.keys(academyRevisions??{}).map(Number).filter(Number.isSafeInteger))
   const latest=academyRevisions?.[revision]
   if(latest){
-    progress.math=latest.math
+    progress.math=upgradeMath(latest.math)
     progress.xp=Math.max(progress.xp,latest.xp)
   }
   return {progress,revision}

@@ -1,4 +1,4 @@
-import { byGrade, gradeOf } from './course'
+import { byGrade, currentId, gradeOf } from './course'
 import { generate, skills, worlds, world, transfer } from './curriculum'
 const day = 86400000
 // Each ladder is assessed independently. Placement provides a starting suggestion,
@@ -47,6 +47,8 @@ export type MathData = {
   archive?: Record<string, string>
   events: Answer[]
   crystals: string[]
+  /** Topics whose short lesson was watched or skipped (see lessons.ts). */
+  learned?: string[]
   run: Run | null
   placement: Record<string, { id: string; at: number }>
   assessed: number
@@ -102,7 +104,29 @@ function evidence(m: MathData, id: string) {
     .sort((a, b) => a.at - b.at || a.key.localeCompare(b.key))
     .slice(-16)
 }
-export function mergeMath(x = initial, y = initial): MathData {
+/** Move work saved under a goal that was merged into another. Returns the same object when there is nothing to move. */
+export function upgradeMath(m: MathData): MathData {
+  const old = (id: string) => currentId(id) !== id
+  if (
+    !m.events.some((e) => old(e.id)) &&
+    !Object.keys(m.archive ?? {}).some(old) &&
+    !Object.values(m.placement).some((v) => old(v.id)) &&
+    !old(m.run?.focus ?? '')
+  )
+    return m
+  const archive: Record<string, string> = {}
+  for (const [id, rows] of Object.entries(m.archive ?? {})) archive[currentId(id)] = combine(archive[currentId(id)] ?? '', rows)
+  return {
+    ...m,
+    ...(m.archive ? { archive } : {}),
+    events: m.events.map((e) => (old(e.id) ? { ...e, id: currentId(e.id) } : e)),
+    placement: Object.fromEntries(Object.entries(m.placement).map(([name, v]) => [name, { ...v, id: currentId(v.id) }])),
+    run: m.run && { ...m.run, focus: currentId(m.run.focus) },
+  }
+}
+export function mergeMath(a = initial, b = initial): MathData {
+  const x = upgradeMath(a),
+    y = upgradeMath(b)
   const events = [...new Map([...x.events, ...y.events].map((e) => [e.key, e])).values()].sort(
     (a, b) => a.at - b.at || a.key.localeCompare(b.key),
   )
@@ -113,6 +137,7 @@ export function mergeMath(x = initial, y = initial): MathData {
   return {
     ...compact(events, x.archive, y.archive),
     crystals: [...new Set([...x.crystals, ...y.crystals])],
+    ...(x.learned || y.learned ? { learned: [...new Set([...(x.learned ?? []), ...(y.learned ?? [])])] } : {}),
     run,
     placement,
     assessed: Math.max(x.assessed, y.assessed),

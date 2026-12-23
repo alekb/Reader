@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { GPCS, GROUPS, GPC_BY_ID } from '../content/gpcs'
-import { WORDS, letterSegments } from '../content/words'
+import { WORDS, letterSegments, wordTiles } from '../content/words'
 import { SENTENCES } from '../content/sentences'
 import { TRICKY_WORDS } from '../content/trickyWords'
 import { PARTS, levelFor, levelName, levelProgress, levelXp, defaultLook } from '../content/parts'
@@ -65,6 +65,29 @@ describe('content integrity', () => {
         }
       }
     }
+  })
+  it('heart words wait for the sounds of their regular letters', () => {
+    const order = TRICKY_WORDS.map((t) => t.group)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    const groupOfLetters = (text: string) => Math.min(...GPCS.filter((g) => g.grapheme === text).map((g) => g.group))
+    for (const { word, group, heart } of TRICKY_WORDS) {
+      expect(heart.length, word).toBeGreaterThan(0)
+      const letters = [...word.toLowerCase()]
+      letters.forEach((c, i) => {
+        if (heart.includes(i)) return
+        // Part of a two-letter sound (the sh in she), or a letter of its own.
+        const pairs = [letters.slice(i, i + 2).join(''), letters.slice(i - 1, i + 1).join('')].filter((t) => ['sh', 'th', 'ch', 'll', 'er', 'oo'].includes(t))
+        expect(Math.min(...(pairs.length ? pairs : [c]).map(groupOfLetters)), `${c} in ${word}`).toBeLessThanOrEqual(group)
+      })
+    }
+  })
+  it('doubled letters light up as one sound', () => {
+    const tiles = (word: string) => wordTiles(WORDS.find((w) => w.word === word)!)
+    expect(tiles('hammer')).toEqual(['h', 'a', 'mm', 'er'])
+    expect(tiles('running')).toEqual(['r', 'u', 'nn', 'ing'])
+    expect(tiles('stopped')).toEqual(['s', 't', 'o', 'pp', 'ed'])
+    expect(tiles('cake')).toEqual(['c', 'a_e', 'k'])
+    for (const w of WORDS) if (!w.gpcs.some((id) => id.endsWith('_e'))) expect(wordTiles(w).join('')).toBe(w.word)
   })
   it('every character has a default colour part and part ids are unique', () => {
     for (const { base } of CHARACTERS) {
@@ -194,8 +217,8 @@ describe('nonsense words', () => {
   })
   it('every GPC group adds alien words, and the first lesson already has one', () => {
     expect(makeNonsenseWord(GROUPS[0].gpcIds)).not.toBeNull()
-    // Split digraphs (a_e) do not fit a three-sound word, so Magic Forest has none.
-    for (const gr of GROUPS.filter((g) => g.gpcIds.some((id) => !id.includes('_')))) expect(ALIEN_WORDS.some((w) => w.gpcs.some((id) => gr.gpcIds.includes(id))), gr.title).toBe(true)
+    // Split digraphs (a_e) do not fit a three-sound word, and endings need a real word to join.
+    for (const gr of GROUPS.filter((g) => g.id !== 17 && g.gpcIds.some((id) => !id.includes('_')))) expect(ALIEN_WORDS.some((w) => w.gpcs.some((id) => gr.gpcIds.includes(id))), gr.title).toBe(true)
   })
   it('alien words are never words the app teaches', () => {
     const real = new Set([...WORDS.map((w) => w.word), ...GPCS.map((g) => g.keyword.toLowerCase()), ...TRICKY_WORDS.map((t) => t.word.toLowerCase()), ...SENTENCES.flatMap((s) => sentenceWords(s.text))])
@@ -302,7 +325,8 @@ describe('whole-curriculum simulation', () => {
     }
     expect(p.completedGroups.length).toBe(GROUPS.length)
     expect(Object.keys(p.tricky).length).toBe(TRICKY_WORDS.length)
-    expect(newItemPolicy(p, now).reason).toMatch(/Every sound/)
+    // Not on a review day, which comes every 4th session.
+    expect(newItemPolicy({ ...p, sessionsCompleted: 0 }, now).reason).toMatch(/Every sound/)
   })
   it('sentences containing the heart word "I" can be chosen', () => {
     const now = Date.now()

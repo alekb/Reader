@@ -1,7 +1,8 @@
 /**
  * "Tricky" (heart) words: high-frequency words that are not fully decodable
- * with the GPCs taught so far. They are introduced one at a time, in the
- * Letters and Sounds order, and taught with the heart-word routine: the child
+ * with the GPCs taught so far. They are introduced one at a time, close to the
+ * Letters and Sounds order but never before the sounds of their regular letters
+ * ("she" waits for sh), and taught with the heart-word routine: the child
  * hears the word, sees which part is regular and which part "you learn by heart".
  */
 export interface TrickyWord {
@@ -23,15 +24,15 @@ export const TRICKY_WORDS: TrickyWord[] = [
   t('no', 3, [1], 'No, it is not a dog.'),
   t('go', 3, [1], 'Go and get it!'),
   t('into', 4, [3], 'Hop into the pond.'),
-  t('he', 4, [1], 'He is my dad.'),
-  t('she', 4, [2], 'She has a hat.'),
-  t('we', 5, [1], 'We can run.'),
+  t('he', 5, [1], 'He is my dad.'),
   t('me', 5, [1], 'Pass it to me.'),
   t('be', 5, [1], 'Be a big help.'),
+  t('we', 6, [1], 'We can run.'),
   t('was', 6, [1, 2], 'It was fun.'),
-  t('you', 6, [1, 2], 'You can do it!'),
-  t('they', 7, [2, 3], 'They jog and hop.'),
+  t('you', 7, [1, 2], 'You can do it!'),
   t('all', 7, [0], 'All the kids can sing.'),
+  t('she', 8, [2], 'She has a hat.'),
+  t('they', 8, [2, 3], 'They jog and hop.'),
   t('are', 8, [1, 2], 'We are at the shop.'),
   t('my', 8, [1], 'This is my ship.'),
   t('her', 8, [1, 2], 'Her bag is red.'),
@@ -47,7 +48,7 @@ export const TRICKY_WORDS: TrickyWord[] = [
   t('little', 12, [4, 5], 'A little bird.'),
   t('one', 12, [0, 1, 2], 'One more turn.'),
   t('when', 12, [0, 1], 'When is dinner?'),
-  t('out', 13, [], 'Get out of the tent!'),
+  t('out', 13, [0, 1], 'Get out of the tent!'),
   t('what', 13, [0, 1, 2], 'What is that?'),
   t('oh', 13, [1], 'Oh no, the milk!'),
   t('their', 14, [2, 3, 4], 'Their bikes are blue.'),
@@ -61,6 +62,8 @@ export const TRICKY_WORDS: TrickyWord[] = [
   t('water', 16, [1], 'The whale is in the water.'),
   t('where', 16, [2, 3, 4], 'Where is the phone?'),
   t('who', 16, [1, 2], 'Who threw the ball?'),
+  t('because', 17, [3, 4, 5, 6], 'I ran because I was late.'),
+  t('again', 17, [0, 2, 3], 'Can we play again?'),
 ]
 
 export const TRICKY_BY_WORD: Record<string, TrickyWord> = Object.fromEntries(TRICKY_WORDS.map((w) => [w.word.toLowerCase(), w]))

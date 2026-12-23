@@ -151,6 +151,12 @@ export const GPCS: Gpc[] = [
   g('wh', '/w/', 'w', 'whale', '🐳', 'wh says w like in whale', false, 16),
   g('ph', '/f/', 'fff', 'phone', '📱', 'ph says f like in phone', true, 16),
   g('ew', '/yoo/', 'yoo', 'stew', '🍲', 'ew like in stew: oo', true, 16, { vowel: true }),
+  // ---- Group 17: word endings. "ed" has three sounds. ----
+  g('ing', '/ing/', 'ing', 'jumping', '🤸', 'Add ing: it is happening now', true, 17, { vowel: true }),
+  g('ed_t', '/t/', 't', 'jumped', '🐸', 'ed can say t: jumped. It already happened', false, 17, { grapheme: 'ed' }),
+  g('ed_d', '/d/', 'd', 'rained', '🌧️', 'ed can say d: rained. It already happened', false, 17, { grapheme: 'ed' }),
+  g('ed_id', '/id/', 'id', 'painted', '🎨', 'After t or d, ed says id: painted', false, 17, { vowel: true, grapheme: 'ed' }),
+  g('est', '/est/', 'est', 'fastest', '🏃', 'Add est: the most of all', true, 17, { vowel: true }),
 ]
 
 export const GPC_BY_ID: Record<string, Gpc> = Object.fromEntries(GPCS.map((x) => [x.id, x]))
@@ -172,6 +178,7 @@ export const GROUPS: GpcGroup[] = [
   { id: 14, title: 'Magic Forest', tagline: 'The magic e that changes everything.', gpcIds: ['a_e', 'i_e', 'o_e', 'u_e', 'e_e'], theme: { name: 'forest', emoji: '🪄', color: '#c084fc' } },
   { id: 15, title: 'Pie Town', tagline: 'New spellings for sounds you know.', gpcIds: ['ay', 'ou', 'ie', 'ea', 'oy'], theme: { name: 'town', emoji: '🥧', color: '#fb923c' } },
   { id: 16, title: 'Whale Ocean', tagline: 'ir, ue, aw, wh, ph, ew.', gpcIds: ['ir', 'ue', 'aw', 'wh', 'ph', 'ew'], theme: { name: 'ocean', emoji: '🐳', color: '#60a5fa' } },
+  { id: 17, title: 'Dragon Cliffs', tagline: 'Word endings: ing, ed and est.', gpcIds: ['ing', 'ed_t', 'ed_d', 'ed_id', 'est'], theme: { name: 'cliffs', emoji: '🐉', color: '#f43f5e' } },
 ]
 
 /** Letters of the alphabet with names, for the "ABC" track. */

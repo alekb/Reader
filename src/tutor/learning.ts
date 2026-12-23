@@ -33,7 +33,7 @@ export function hintFor(target: string, pick: string) {
   const i = sounds.findIndex((v, j) => v !== other[j])
   if (i < 0) return 'Check the end. Did an extra sound sneak in?'
   const unit = GPC_BY_ID[sounds[i]]
-  if (unit?.grapheme.length === 2) return 'Keep ' + unit.grapheme + ' together. It makes one sound.'
+  if (unit && unit.grapheme.length > 1) return 'Keep ' + unit.grapheme + ' together. It makes one sound.'
   if (unit?.vowel) return 'Listen to the vowel in ' + unit.keyword + '. Try that vowel here.'
   if (i === sounds.length - 1) return 'Listen all the way to the final sound.'
   if (i === 0 && WORD_BY_TEXT[a].blends) return 'Say both starting sounds without a gap.'

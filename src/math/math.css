@@ -387,3 +387,113 @@ div.group {
   background: radial-gradient(circle at 33% 23%, #fff, #c9ccd8);
   box-shadow: inset -2px -3px #14104a29, 0 2px 3px #14104a29;
 }
+
+/* Learn it first: whatever differs between two scenes glides there. */
+.lesson-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-size: 20px;
+}
+.lesson-skip {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: #eeedff;
+  color: #4529a4;
+  font-size: 16px;
+  font-weight: 800;
+}
+.lesson-art {
+  background: #f6f8ff;
+  border-radius: 18px;
+  max-width: 420px;
+}
+.math-card > .lesson-art {
+  margin: 0 auto;
+}
+.lesson-line {
+  display: grid;
+  place-items: center;
+  min-height: 3.9em;
+  font-size: 20px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.lesson-line > * {
+  max-width: 100%;
+}
+/* On a small phone the big button stays in view. */
+@media (max-height: 700px) {
+  .math-card > .lesson-art {
+    width: 82%;
+  }
+  .lesson-line {
+    min-height: 2.6em;
+  }
+}
+.lesson-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.lesson-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #cfccea;
+}
+.lesson-dots i[data-on='true'] {
+  background: #4529a4;
+}
+.scene-move {
+  transition:
+    transform 0.7s cubic-bezier(0.3, 1.2, 0.5, 1),
+    opacity 0.3s;
+}
+.scene-move rect,
+.scene-move circle,
+.scene-fill {
+  transition: fill 0.4s;
+}
+.scene-pop {
+  animation: scene-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.scene-trace {
+  stroke-dasharray: 1;
+  transition:
+    stroke-dashoffset 0.7s ease-out,
+    opacity 0.1s;
+}
+.scene-draw {
+  stroke-dasharray: 1;
+  animation: scene-draw 0.5s ease-out backwards;
+}
+.scene-draw.slow {
+  animation-duration: 2.2s;
+}
+@keyframes scene-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes scene-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-move,
+  .scene-move *,
+  .scene-fill,
+  .scene-trace {
+    transition: none;
+  }
+  .scene-pop,
+  .scene-draw {
+    animation: none;
+  }
+}

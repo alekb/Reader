@@ -29,6 +29,8 @@ import {
 import { Model } from './Models'
 import { Choice, MathText, Picture, Words } from './Prompt'
 import { Lab } from './Lab'
+import { Learn } from './Learn'
+import { firstTime, learn, lessonFor } from './lessons'
 import './math.css'
 
 const narrate = (text: string) => {
@@ -58,6 +60,10 @@ export function MathKingdom() {
   const done = answers(m)
   const check = run && testing(run.mode)
   const current = paused ? next(m) : null
+  // A new kind of puzzle opens with its short lesson. Checks and challenges never do.
+  const [watching, watch] = useState('')
+  const lesson = current && run && !testing(run.mode) && (watching === current.key || (run.mode === 'lesson' && firstTime(m, current.id))) ? lessonFor(current.id) : null
+  const reads = !!current && gradeOf(current.id) >= READS_ALONE
   const crystals = new Set(m.crystals)
   const earned = done.reduce((n, e) => n + e.xp, 0)
   useEffect(() => {
@@ -131,7 +137,7 @@ export function MathKingdom() {
               reached={Math.min(done.length, run.limit)}
               turn={run.limit}
               prop={(_, lit) => (lit ? '💎' : '🪨')}
-              text={feedback ? (feedback.right ? 'We did it!' : 'Let’s look together.') : check ? 'Show me what you know!' : 'What do you think?'}
+              text={feedback ? (feedback.right ? 'We did it!' : 'Let’s look together.') : lesson ? 'Watch this!' : check ? 'Show me what you know!' : 'What do you think?'}
               mood={feedback ? (feedback.right ? 'happy' : 'thinking') : 'idle'}
               compact
             />
@@ -284,8 +290,20 @@ export function MathKingdom() {
                 +{feedback.xp} ⭐ · {paused ? 'Next puzzle' : 'Finish'}
               </button>
             </div>
+          ) : page === 'run' && current && lesson ? (
+            <Learn
+              key={current.key}
+              topic={lesson}
+              speak={audio ? narrate : undefined}
+              again={!reads || deviceVoiceState() !== 'silent' ? narrate : undefined}
+              done={() => {
+                update((data) => learn(data, lesson))
+                watch('')
+              }}
+            />
           ) : page === 'run' && current && run ? (
             <Puzzle
+              watch={() => watch(current.key)}
               key={current.key}
               m={m}
               audio={audio}
@@ -360,7 +378,9 @@ function Puzzle({
   m,
   audio,
   submit,
+  watch,
 }: {
+  watch: () => void
   m: MathData
   audio: boolean
   submit: (value: string, help: boolean, ms: number, from?: Element) => void
@@ -383,7 +403,7 @@ function Puzzle({
   const [typed, type] = useState('')
   const [choices, reveal] = useState(false)
   const locked = useRef(false)
-  const entry = !test && !q.action && !diagram && /^\d+$/.test(q.answer) && !choices
+  const entry = !test && !q.choose && !q.action && !diagram && /^\d+$/.test(q.answer) && !choices
   const text = q.text
   useEffect(() => {
     if (audio) narrate(text)
@@ -406,11 +426,18 @@ function Puzzle({
       <div className="math-card">
         <Words text={text} />
         <Picture q={q} />
-        {(gradeOf(id) < READS_ALONE || deviceVoiceState() !== 'silent') && (
-          <button className="tile" onClick={() => narrate(text)}>
-            🔊 Hear again
-          </button>
-        )}
+        <div className="flex gap-2">
+          {(gradeOf(id) < READS_ALONE || deviceVoiceState() !== 'silent') && (
+            <button className="tile flex-1" onClick={() => narrate(text)}>
+              🔊 Hear again
+            </button>
+          )}
+          {!test && (
+            <button className="tile flex-1" onClick={watch}>
+              ✨ Show me
+            </button>
+          )}
+        </div>
         {(diagram || hint) && q.model && <Model q={q} submit={(value) => send(value)} />}
         {hint && <p className="math-hint">{(status(m, id).trap && correction(id)) || q.hint}</p>}
         {hint && !test && (

@@ -18,6 +18,12 @@ try {
     await p.screenshot({ path: out + '/' + n + '.png' })
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
+  const openPuzzle = async () => {
+    // A new topic opens with a short lesson: leave it.
+    await p.waitForSelector('.lesson, .question')
+    if (await p.locator('.lesson').count()) await click('Skip')
+    await p.waitForSelector('.question')
+  }
   const click = async (text) => p.getByText(text, { exact: true }).first().click()
   await goto('')
   await click('Ember')
@@ -53,6 +59,11 @@ try {
   await click('To reduce the effect of different riding abilities')
   await shot('Reading')
   await p.click('text=Practice · Constant speed')
+  await p.waitForSelector('.lesson')
+  await shot('Lesson')
+  // Watch it all, then play. It does not come back after a reload.
+  while (await p.getByText('Next →').count()) await click('Next →')
+  await click('My turn!')
   await p.waitForSelector('progress')
   await shot('Speed')
   await p.reload()
@@ -62,6 +73,11 @@ try {
   await p.click('text=Number Orchard')
   await p.click('text=Number bonds')
   await click('Start another mission')
+  await openPuzzle()
+  await p.waitForSelector('.ten')
+  await click('✨ Show me')
+  await p.waitForSelector('.lesson')
+  await click('Skip')
   await p.waitForSelector('.ten')
   await shot('Bonds')
   const empty = await p.locator('.ten span:empty').count()

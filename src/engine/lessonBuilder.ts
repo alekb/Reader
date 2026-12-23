@@ -8,7 +8,7 @@ import {priority} from '../tutor/learning'
  */
 import { GPC_BY_ID, GROUPS, groupOf } from '../content/gpcs'
 import { graphemeLabel } from '../content/graphemes'
-import { decodableWords, WORDS } from '../content/words'
+import { decodableWords, WORDS, wordTiles } from '../content/words'
 import type { DecodableWord } from '../content/words'
 import { TRICKY_BY_WORD, trickyWordsThroughGroup } from '../content/trickyWords'
 import type { TrickyWord } from '../content/trickyWords'
@@ -203,7 +203,8 @@ export function buildLesson(p: Progress, opts: BuildOptions): Lesson {
   }
 
   // ---- 7. Build / spell ----
-  const buildPool = pool.filter((w) => w.gpcs.length >= 2 && w.gpcs.length <= 4)
+  // Tiles spell one letter per sound, so a word with a doubled letter (hammer) cannot be built from them.
+  const buildPool = pool.filter((w) => w.gpcs.length >= 2 && w.gpcs.length <= 5 && (w.gpcs.length <= 4 || w.group === 17) && wordTiles(w).every((t, i) => t === graphemeLabel(w.gpcs[i], GPC_BY_ID[w.gpcs[i]].grapheme)))
   if (buildPool.length >= 2) {
     const buildWords = pickWords(buildPool, light ? 1 : 2, rnd, (w) => (newGpcId ? w.gpcs.includes(newGpcId) : true))
     steps.push({ kind: 'build', words: buildWords })
@@ -250,7 +251,7 @@ const EXTRA: Record<string, string[]> = {
   books: ['b', 'oo_short', 'k', 's'], kids: ['k', 'i', 'd', 's'], rocket: ['r', 'o', 'ck', 'e', 't'], dinner: ['d', 'i', 'nn', 'er'],
   sing: ['s', 'i', 'ng'], tent: ['t', 'e', 'n', 't'], bright: ['b', 'r', 'igh', 't'], zoom: ['z', 'oo_long', 'm'], tap: ['t', 'a', 'p'],
   sat: ['s', 'a', 't'], see: ['s', 'ee'], like: ['l', 'i_e', 'k'], yes: ['y', 'e', 's'], fat: ['f', 'a', 't'], hit: ['h', 'i', 't'],
-  swift: ['s', 'w', 'i', 'f', 't'], will: ['w', 'i', 'll'], near: ['n', 'ear'],
+  seed: ['s', 'ee', 'd'], swift: ['s', 'w', 'i', 'f', 't'], will: ['w', 'i', 'll'], near: ['n', 'ear'],
 }
 
 export function wordGpcs(word: string): string[] | null {

@@ -82,6 +82,7 @@ const IPA = {
   ure: ['jʊɹ', 'vowel'], er: ['ɚ', 'vowel'], a_e: ['eɪ', 'vowel'], i_e: ['aɪ', 'vowel'], o_e: ['oʊ', 'vowel'], u_e: ['juː', 'vowel'], e_e: ['iː', 'vowel'],
   ay: ['eɪ', 'vowel'], ou: ['aʊ', 'vowel'], ie: ['aɪ', 'vowel'], ea: ['iː', 'vowel'], oy: ['ɔɪ', 'vowel'], ir: ['ɝ', 'vowel'], ue: ['juː', 'vowel'],
   aw: ['ɔ', 'vowel'], wh: ['w', 'glide'], ph: ['f', 'fric'], ew: ['juː', 'vowel'],
+  ing: ['ɪŋ', 'vowel'], ed_t: ['t', 'stop'], ed_d: ['d', 'stop'], ed_id: ['ɪd', 'vowel'], est: ['ɛst', 'vowel'],
 }
 
 /** Static mascot phrases used in the app (dynamic ones with names fall back to the device voice). */

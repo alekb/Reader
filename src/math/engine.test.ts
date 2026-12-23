@@ -114,7 +114,7 @@ import { course, grades, gradeOf } from './course'
 import { texts } from './passages'
 describe('combined course', () => {
   it('routes all objectives and reading links to playable activities', () => {
-    expect(skills.length).toBeGreaterThanOrEqual(600)
+    expect(skills.length).toBeGreaterThanOrEqual(550)
     expect(skills.filter((id) => course[id])).toHaveLength(Object.keys(course).length)
     for (const id of skills) expect(grades[gradeOf(id)]).toBeTruthy()
     expect(texts).toHaveLength(grades.length)
@@ -141,7 +141,87 @@ describe('combined course', () => {
 import male from '../../public/audio/male/manifest.json'
 import female from '../../public/audio/manifest.json'
 import { READS_ALONE } from './course'
-import { spokenWords } from '../speech/spoken'
+import { readable, spokenWords } from '../speech/spoken'
+import { merged } from './course'
+import { firstTime, learn, lessonFor, lessons, type Lesson } from './lessons'
+describe('short lessons', () => {
+  const all = Object.entries(lessons) as [string, Lesson][]
+  it('teaches every goal, and has no lesson without a goal', () => {
+    for (const id of skills) expect(lessonFor(id), id).toBeTruthy()
+    expect(new Set(skills.map(lessonFor))).toEqual(new Set(all.map(([topic]) => topic)))
+  })
+  it('stays short', () => {
+    for (const [topic, { lines }] of all) {
+      expect(lines.length, topic).toBeGreaterThan(1)
+      expect(lines.length, topic).toBeLessThanOrEqual(4)
+      for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(105)
+      expect(new Set(lines).size).toBe(lines.length)
+    }
+  })
+  it('does its sums right', () => {
+    const value = (side: string) => {
+      const plain = side.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replace(/[$,]/g, '')
+      return /^[\d\s.+*/()-]+$/.test(plain) ? (Function('return ' + plain)() as number) : NaN
+    }
+    let checked = 0
+    for (const [topic, { lines }] of all)
+      for (const line of lines)
+        for (const [sum] of line.replace(/[.?!:,](?= |$)/g, ';').matchAll(/(?<![\d.×÷+−(] ?)[−(]?\d[\d\s.()+×÷−/]*(?:= [\d\s.()+×÷−/]*\d)+/g)) {
+          const sides = sum.split('=').map(value)
+          if (sides.some(Number.isNaN)) continue
+          checked++
+          for (const side of sides) expect(side, topic + ': ' + line).toBeCloseTo(sides[0], 6)
+        }
+    expect(checked).toBeGreaterThan(80)
+  })
+  it('opens once for a new topic, and not for one the child already knows', () => {
+    const m = begin(initial, 'lesson', 'area', 1)
+    expect(firstTime(m, 'area')).toBe(true)
+    expect(firstTime(m, 'pattern-AB')).toBe(false)
+    const seen = learn(m, 'area')
+    expect(firstTime(seen, 'measure-space0')).toBe(false)
+    expect(learn(seen, 'area')).toBe(seen)
+    expect(firstTime(solve(m), 'measure-space0')).toBe(false)
+    expect(firstTime(solve(m, false), 'area')).toBe(true)
+    expect(mergeMath(seen, learn(initial, 'round')).learned).toEqual(['area', 'round'])
+    expect('learned' in mergeMath(initial, initial)).toBe(false)
+  })
+})
+import { migrateProgress, createProgress } from '../engine/progress'
+import { upgradeMath } from './engine'
+describe('goals that were merged', () => {
+  it('leads every old id to a goal that exists, in the same ladder', () => {
+    expect(Object.keys(merged).length).toBeGreaterThan(100)
+    for (const [old, kept] of Object.entries(merged)) {
+      expect(skills, old).not.toContain(old)
+      expect(skills, old).toContain(kept)
+    }
+  })
+  it('keeps the practice, placement and unfinished mission saved under old ids', () => {
+    let m = begin(initial, 'lesson', 'ratio-part25', 10)
+    for (let i = 0; i < 6; i++) m = solve(m, true, false, 11 + i)
+    m = begin(m, 'lesson', 'ratio-part25', day * 8)
+    const old = (id: string) => (id === 'ratio-part25' ? 'ratio-part75' : id)
+    const saved: MathData = {
+      ...m,
+      events: m.events.map((e, i) => ({ ...e, id: i % 2 ? old(e.id) : e.id })),
+      archive: { 'ratio-part75': 'a:old-1:1:Y', 'ratio-part25': 'b:old-2:1:S' },
+      placement: { Proportions: { id: 'ratio-part75', at: 5 } },
+      run: { ...m.run!, focus: 'ratio-part75' },
+    }
+    const now = upgradeMath(saved)
+    expect(now.events.map((e) => e.id)).toEqual(m.events.map((e) => e.id))
+    expect(now.archive).toEqual({ 'ratio-part25': 'a:old-1:1:Y|b:old-2:1:S' })
+    expect(now.placement.Proportions.id).toBe('ratio-part25')
+    expect(next(now).id).toBe('ratio-part25')
+    expect(upgradeMath(now)).toBe(now)
+    expect(mergeMath(saved, now).events).toHaveLength(m.events.length)
+    const p = { ...createProgress('Kid', 'robot', 1), math: saved }
+    expect(migrateProgress(p)!.math).toEqual(now)
+    const once = migrateProgress(p)
+    expect(migrateProgress(once)).toBe(once)
+  })
+})
 describe('clear questions', () => {
   const each = (id: string, check: (q: ReturnType<typeof generate>) => void) => {
     for (let i = 0; i < 30; i++) for (const q of [generate(id, 8753 * i), generate(id, 8753 * i, true), transfer(id, 8753 * i)]) check(q)
@@ -159,7 +239,7 @@ describe('clear questions', () => {
     for (const id of skills)
       each(id, (q) => {
         if (/^Which group|How many (dots|flowers)|^Count the|^What comes next|^How many cents in all/.test(q.text)) expect(q.show ?? q.groups).toBeTruthy()
-        if (/this (rectangle|shape)|the (strip|blocks|spinner|circle is)|votes did|^What time is it\?/.test(q.text)) expect(q.model).toBeTruthy()
+        if (/this (rectangle|shape)|the (strip|blocks|spinner|circle is)|votes did|^What time is it\?/.test(q.text)) expect(q.model ?? q.figure).toBeTruthy()
         for (const [name, things] of Object.entries(q.groups ?? {})) expect(name + things.length).toMatch(/^[AB][1-9]/)
       })
     // The picture is part of these questions, so no turn of a mission may hide it.
@@ -191,7 +271,16 @@ describe('clear questions', () => {
       each(id, (q) => {
         for (const w of spokenWords(q.text + ' ' + q.hint)) if (!(w in female.words) || !(w in male.words)) missing.add(w)
       })
+    for (const id of skills.filter((v) => gradeOf(v) < READS_ALONE))
+      for (const line of lessons[lessonFor(id)].lines)
+        if (!(readable(line) in female.phrases) || !(readable(line) in male.phrases)) missing.add(line)
     expect([...missing]).toEqual([])
+  })
+  it('never asks a child to type an answer when several would be right', () => {
+    for (const id of skills)
+      each(id, (q) => {
+        if (/could it be|Which number is (odd|prime|even)/.test(q.text)) expect(q.choose, id).toBe(true)
+      })
   })
   it('opens a first check gently and climbs at most two grades at a time', () => {
     let m = begin(initial, 'full', '', 1)

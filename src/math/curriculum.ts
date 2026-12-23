@@ -64,6 +64,8 @@ export type Prompt = {
   figure?: [kind: string, ...labels: (string | number)[]]
   /** Names for the bars of a chart. */
   labels?: string[]
+  /** More than one answer would fit, or the answers are pictures: the child must always see the choices. */
+  choose?: boolean
   /** Says what the model below it shows. */
   caption?: string
 }
@@ -977,6 +979,9 @@ export function generate(id: string, seed: number, story = false): Question {
         undefined,
         [],
         [2 * c, 2 * a, 2 * b],
+        undefined,
+        undefined,
+        { choose: true },
       )
     case 'pairs':
       return q(
@@ -1004,6 +1009,9 @@ export function generate(id: string, seed: number, story = false): Question {
         undefined,
         [],
         [2 * c, 3 * a, 5 * d],
+        undefined,
+        undefined,
+        { choose: true },
       )
     case 'paths':
       return q(
@@ -1137,7 +1145,7 @@ export function transfer(id: string, seed: number) {
     }
   }
   // A yes or no question, or one that only makes sense next to its choices, stays as it is.
-  if (original.answer === 'Yes' || original.answer === 'No' || ['match', 'shape', 'odd', 'prime'].includes(id)) return original
+  if (original.choose || original.answer === 'Yes' || original.answer === 'No' || ['match', 'shape'].includes(id)) return original
   // Check a proposed answer. Hide the original choices and keep any required diagram.
   const wrong = original.choices.filter((x) => x !== answer)
   const proposed = seed % 2 ? answer : wrong[seed % wrong.length]

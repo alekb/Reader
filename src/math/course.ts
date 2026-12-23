@@ -13,6 +13,9 @@ function add(area: string, grade: number, key: string, name: string, hint: strin
   if (course[id]) throw Error(id)
   course[id] = { area, grade, name, hint, make }
 }
+/** Near-identical goals now share one, so a child meets a skill once instead of once per number. Old id → goal that took it over. */
+export const merged: Record<string, string> = {}
+const replaces = (kept: string, ...old: string[]) => old.forEach((id) => (merged[id] = kept))
 const fmt = (v: number | string) => (typeof v === 'string' ? v : String(+v.toFixed(6)))
 export function task(o: Objective, n: Num, story: boolean): Question {
   const [text, value, why, options, model, values = [], prompt] = o.make(n, story)
@@ -311,24 +314,14 @@ for (let f = 1; f <= 12; f++) {
     )
   }
 }
-for (const [i, label] of [
-  'ones',
-  'tens',
-  'hundreds',
-  'thousands',
-  'ten thousands',
-  'hundred thousands',
-  'millions',
-  'tenths',
-  'hundredths',
-  'thousandths',
-].entries()) {
-  const power = i < 7 ? i : 6 - i,
-    unit = 10 ** power,
-    g = [2, 2, 3, 4, 5, 5, 5, 5, 5, 6][i],
+const names = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands', 'millions', 'tenths', 'hundredths', 'thousandths']
+for (let i = 0; i < names.length; i++) {
+  const g = [2, 2, 3, 4, 5, 5, 5, 5, 5, 6][i],
     area = i < 7 ? 'place' : 'decimal'
   for (const mode of ['digit', 'value', 'build', 'shift', 'round'] as const) {
-    if (mode === 'round' && power === -3) continue
+    // Tenths and hundredths share a goal.
+    if (i === 8 || (i === 9 && mode === 'shift')) replaces('decimal-' + mode + 7, 'decimal-' + mode + i)
+    if (i === 8 || (i === 9 && (mode === 'shift' || mode === 'round'))) continue
     const action = {
       digit: 'Read the digit',
       value: 'Value of a digit',
@@ -338,13 +331,17 @@ for (const [i, label] of [
     }[mode]
     add(
       area,
-      mode === 'round' ? Math.max(g, power < 0 || i === 0 ? 6 : i > 2 ? 5 : 4) : Math.max(g, mode === 'shift' ? 5 : g),
+      mode === 'round' ? Math.max(g, i > 6 || i === 0 ? 6 : i > 2 ? 5 : 4) : Math.max(g, mode === 'shift' ? 5 : g),
       mode + i,
-      action + ' · ' + label,
+      action + ' · ' + (i === 7 ? 'tenths and hundredths' : names[i]),
       mode === 'round'
         ? 'Look one place to the right. Five or more rounds up.'
         : 'Each place is worth ten of the place to its right. Multiply the digit by its unit.',
       (n, s) => {
+        const at = i === 7 ? n(7, 8) : i,
+          label = names[at],
+          power = at < 7 ? at : 6 - at,
+          unit = 10 ** power
         const digit = n(1, 9),
           top = n(1, 8),
           t = n(1, 9),
@@ -366,7 +363,7 @@ for (const [i, label] of [
             'tenth',
             'hundredth',
             'thousandth',
-          ][i],
+          ][at],
           prefix = s ? 'A sign says ' + y + '. ' : 'Look at ' + y + '. '
         const why = digit + ' × ' + v + ' = ' + fmt(digit * unit)
         if (mode === 'round')
@@ -401,7 +398,9 @@ for (const [digits, g] of [
   [3, 7],
 ]) {
   const scale = 10 ** digits
-  for (const op of ['+', '−', '×', '÷', 'compare', 'fraction', 'difference', 'total']) {
+  replaces('decimal-+' + digits, 'decimal-total' + digits)
+  replaces('decimal-−' + digits, 'decimal-difference' + digits)
+  for (const op of ['+', '−', '×', '÷', 'compare', 'fraction']) {
     add(
       'decimal',
       g,
@@ -414,8 +413,6 @@ for (const [digits, g] of [
           '÷': 'Divide',
           compare: 'Compare',
           fraction: 'Fraction to decimal',
-          difference: 'Difference',
-          total: 'Add three numbers',
         } as Record<string, string>
       )[op] +
         ' · ' +
@@ -426,7 +423,8 @@ for (const [digits, g] of [
         const a = op === 'fraction' ? n(1, scale - 1) : n(20, 99),
           b = n(2, 18),
           x = fmt(a / scale),
-          y = fmt(b / scale)
+          y = fmt(b / scale),
+          other = n(0, 1)
         const why = 'One unit is ' + fmt(1 / scale) + '. '
         switch (op) {
           case 'compare':
@@ -442,35 +440,41 @@ for (const [digits, g] of [
             ]
           case '×':
             return [
-              s ? b + ' strips are each ' + x + ' meters long. How many meters is that in all?' : x + ' × ' + b + ' = ?',
+              s
+                ? other
+                  ? b + ' bottles each hold ' + x + ' liters. How many liters do they hold in all?'
+                  : b + ' strips are each ' + x + ' meters long. How many meters is that in all?'
+                : x + ' × ' + b + ' = ?',
               (a * b) / scale,
               why + a + ' × ' + b + ' = ' + a * b + ' units.',
             ]
           case '÷':
             return [
               s
-                ? 'A rope is ' + fmt((a * b) / scale) + ' meters long. It is cut into ' + b + ' equal pieces. How many meters long is each piece?'
+                ? other
+                  ? b + ' friends share ' + fmt((a * b) / scale) + ' liters of juice equally. How many liters does each friend get?'
+                  : 'A rope is ' + fmt((a * b) / scale) + ' meters long. It is cut into ' + b + ' equal pieces. How many meters long is each piece?'
                 : fmt((a * b) / scale) + ' ÷ ' + b + ' = ?',
               a / scale,
               why + a * b + ' ÷ ' + b + ' = ' + a + ' units.',
             ]
-          case 'difference':
-            return [
-              s
-                ? 'Ana runs ' + x + ' km. Ben runs ' + y + ' km. How many more kilometers does Ana run?'
-                : 'What is the difference between ' + x + ' and ' + y + '?',
-              (a - b) / scale,
-              why + a + ' − ' + b + ' = ' + (a - b) + ' units.',
-            ]
-          case 'total':
-            return [
-              s
-                ? 'A trail has three parts. They are ' + x + ' km, ' + y + ' km and ' + y + ' km long. How many kilometers long is the whole trail?'
-                : x + ' + ' + y + ' + ' + y + ' = ?',
-              (a + 2 * b) / scale,
-              why + a + ' + ' + 2 * b + ' = ' + (a + 2 * b) + ' units.',
-            ]
           default:
+            if (other && op === '−')
+              return [
+                s
+                  ? 'Ana runs ' + x + ' km. Ben runs ' + y + ' km. How many more kilometers does Ana run?'
+                  : 'What is the difference between ' + x + ' and ' + y + '?',
+                (a - b) / scale,
+                why + a + ' − ' + b + ' = ' + (a - b) + ' units.',
+              ]
+            if (other)
+              return [
+                s
+                  ? 'A trail has three parts. They are ' + x + ' km, ' + y + ' km and ' + y + ' km long. How many kilometers long is the whole trail?'
+                  : x + ' + ' + y + ' + ' + y + ' = ?',
+                (a + 2 * b) / scale,
+                why + a + ' + ' + 2 * b + ' = ' + (a + 2 * b) + ' units.',
+              ]
             return [
               s
                 ? 'A tank has ' + x + ' liters of water. You ' + (op === '+' ? 'add ' : 'take out ') + many(y, 'liter') + '. How many liters are in the tank now?'
@@ -483,9 +487,10 @@ for (const [digits, g] of [
     )
   }
 }
-for (const d of [2, 3, 4, 5, 6, 8, 10, 12]) {
-  const base = d <= 4 ? 3 : 4
-  const names = ['halves', 'thirds', 'fourths', 'fifths', 'sixths', '', 'eighths', '', 'tenths', '', 'twelfths'][d - 2]
+for (const [key, base, parts, sizes] of [
+  [4, 3, [2, 3, 4], 'halves, thirds and fourths'],
+  [8, 4, [5, 6, 8, 10, 12], 'fifths to twelfths'],
+] as const) {
   const label = [
     'Count parts',
     'Fraction of a set',
@@ -501,11 +506,12 @@ for (const d of [2, 3, 4, 5, 6, 8, 10, 12]) {
     'Divide by a unit fraction',
   ]
   for (const [i, action] of label.entries()) {
+    replaces('fraction-' + i + 'of' + key, ...parts.filter((d) => d !== key).map((d) => 'fraction-' + i + 'of' + d))
     add(
       'fraction',
       [base, 4, 4, 5, 5, 5, 5, 4, 5, 5, 5, 6][i],
-      i + 'of' + d,
-      action + ' · ' + names,
+      i + 'of' + key,
+      action + ' · ' + sizes,
       [
         'The bottom tells equal parts per whole. Count all the selected parts.',
         'Divide by the denominator first. Then multiply by the numerator.',
@@ -521,6 +527,7 @@ for (const d of [2, 3, 4, 5, 6, 8, 10, 12]) {
         'Count how many small parts fit in each whole.',
       ][i],
       (n, s) => {
+        const d = parts[n(0, parts.length - 1)]
         const a = n(1, d - 1),
           b = n(2, 8),
           c = n(1, d),
@@ -619,28 +626,24 @@ for (const d of [2, 3, 4, 5, 6, 8, 10, 12]) {
     )
   }
 }
-for (const [p, q] of [
-  [2, 3],
-  [3, 4],
-  [4, 5],
-  [2, 5],
-  [3, 5],
-  [5, 6],
-  [4, 9],
-  [5, 8],
-]) {
+for (const [key, sizes, pairs] of [
+  ['2by3', 'bottoms up to 5', [[2, 3], [3, 4], [2, 5], [3, 5], [4, 5]]],
+  ['5by8', 'bottoms up to 9', [[5, 8], [5, 6], [4, 9], [6, 7], [3, 8]]],
+] as [string, string, [number, number][]][]) {
   for (const op of ['+', '−', '×', '÷']) {
+    replaces('fraction-' + op + key, ...pairs.map(([p, q]) => 'fraction-' + op + p + 'by' + q).filter((id) => id !== 'fraction-' + op + key))
     add(
       'fraction',
       op === '÷' ? 7 : 6,
-      op + p + 'by' + q,
-      { '+': 'Add', '−': 'Subtract', '×': 'Multiply', '÷': 'Divide' }[op] + ' fractions · bottoms ' + p + ' and ' + q,
+      op + key,
+      { '+': 'Add', '−': 'Subtract', '×': 'Multiply', '÷': 'Divide' }[op] + ' fractions · ' + sizes,
       op === '÷'
         ? 'Flip the second fraction and multiply.'
         : op === '×'
           ? 'Multiply tops together and bottoms together.'
           : 'Use the product of the denominators as a shared unit.',
       (n, s) => {
+        const [p, q] = pairs[n(0, pairs.length - 1)]
         const a = n(1, p - 1),
           b = n(1, q - 1),
           x = a + '/' + p,
@@ -718,34 +721,64 @@ for (const [area, unit, small, k, g] of conversions) {
     )
   }
 }
-for (const p of [5, 10, 20, 25, 30, 40, 50, 60, 75, 80, 90, 100]) {
+for (const [key, sizes, percents] of [
+  [10, '10, 20 and 50%', [10, 20, 50]],
+  [25, '5, 25 and 75%', [5, 25, 75]],
+  [30, '30 to 90%', [30, 40, 60, 80, 90]],
+] as const) {
   for (const kind of ['part', 'whole', 'discount'] as const) {
+    replaces('ratio-' + kind + key, ...percents.filter((p) => p !== key).map((p) => 'ratio-' + kind + p))
     add(
       'ratio',
       7,
-      kind + p,
-      { part: 'Find ', whole: 'Find the total from ', discount: 'Sale price after ' }[kind] + p + '%',
+      kind + key,
+      { part: 'Find a percent', whole: 'Find the whole from a percent', discount: 'Take a percent off' }[kind] + ' · ' + sizes,
       kind === 'whole'
         ? 'Divide the amount by the percent number and multiply by 100.'
         : 'One percent is one hundredth. Multiply by the percent number.' +
-            (kind === 'discount' ? ' Subtract the discount.' : ''),
+            (kind === 'discount' ? ' Then take that away from the start.' : ''),
       (n, s) => {
-        const x = n(1, 12),
+        const p = percents[n(0, percents.length - 1)],
+          x = n(1, 12),
           a = x * 100,
-          b = x * p
+          b = x * p,
+          scene = n(0, 2)
         if (kind === 'part')
-          return [s ? a + ' people voted. ' + p + '% of them chose blue. How many people chose blue?' : 'What is ' + p + '% of ' + a + '?', b, a + ' ÷ 100 × ' + p + ' = ' + b, [a - b, p, b * 10]]
+          return [
+            s
+              ? [
+                  a + ' people voted. ' + p + '% of them chose blue. How many people chose blue?',
+                  'A farm has ' + a + ' trees. ' + p + '% of them are apple trees. How many apple trees are there?',
+                  'A book has ' + a + ' pages. You have read ' + p + '% of it. How many pages have you read?',
+                ][scene]
+              : 'What is ' + p + '% of ' + a + '?',
+            b,
+            a + ' ÷ 100 × ' + p + ' = ' + b,
+            [a - b, p, b * 10],
+          ]
         if (kind === 'whole')
           return [
-            s ? p + '% of the seats in a hall are taken. That is ' + b + ' seats. How many seats are in the hall?' : p + '% of what number is ' + b + '?',
+            s
+              ? [
+                  p + '% of the seats in a hall are taken. That is ' + b + ' seats. How many seats are in the hall?',
+                  'You have read ' + p + '% of a book. That is ' + b + ' pages. How many pages are in the whole book?',
+                  p + '% of the fish in a lake are orange. That is ' + b + ' fish. How many fish are in the lake?',
+                ][scene]
+              : p + '% of what number is ' + b + '?',
             a,
             b + ' ÷ ' + p + ' × 100 = ' + a,
             [b * 10, b + p, b + 100],
           ]
         return [
-          s ? 'A bike costs $' + a + '. It is on sale for ' + p + '% off. How many dollars do you pay?' : 'Take ' + p + '% off ' + a + '. What number is left?',
+          s
+            ? [
+                'A bike costs $' + a + '. It is on sale for ' + p + '% off. How many dollars do you pay?',
+                'A pool holds ' + a + ' liters. ' + p + '% of the water leaks out. How many liters are left?',
+                'A shop has ' + a + ' toys. It sells ' + p + '% of them. How many toys are left?',
+              ][scene]
+            : 'Take ' + p + '% off ' + a + '. What number is left?',
           a - b,
-          'Save ' + b + '. Pay ' + a + ' − ' + b + ' = ' + (a - b) + '.',
+          p + '% of ' + a + ' is ' + b + '. ' + a + ' − ' + b + ' = ' + (a - b) + '.',
           [b, a - p, a + b],
         ]
       },
@@ -959,35 +992,38 @@ for (const [i, label] of [
     },
   )
 }
-for (const [a, b] of [
-  [1, 2],
-  [2, 3],
-  [3, 4],
-  [2, 5],
-  [3, 5],
-  [4, 7],
-]) {
+for (const [key, sizes, pairs] of [
+  ['12', 'small ratios', [[1, 2], [1, 3], [1, 4], [2, 3]]],
+  ['34', 'larger ratios', [[3, 4], [2, 5], [3, 5], [4, 7]]],
+] as [string, string, [number, number][]][]) {
   for (const mode of ['scale', 'split', 'combine'] as const) {
+    replaces('ratio-' + mode + key, ...pairs.map(([a, b]) => 'ratio-' + mode + a + b).filter((id) => id !== 'ratio-' + mode + key))
     add(
       'ratio',
       7,
-      mode + a + b,
-      { scale: 'Find the other part', split: 'Split a total', combine: 'Find the total' }[mode] + ' · ' + a + ' to ' + b,
-      'A batch has ' + a + ' red and ' + b + ' blue parts. Divide the known amount by its part count.',
-      (n, s) => {
-        const k = n(2, 12),
-          r = a * k,
-          t = (a + b) * k
+      mode + key,
+      { scale: 'Find the other part', split: 'Split a total', combine: 'Find the total' }[mode] + ' · ' + sizes,
+      'Find how many times the small group repeats. Multiply each part by that number.',
+      (n) => {
+        const [a, b] = pairs[n(0, pairs.length - 1)],
+          k = n(2, 12),
+          one = a * k,
+          two = b * k,
+          t = one + two
+        const [uses, first, second, things] = [
+          ['A paint mix uses', 'red drop', 'blue drop', 'drops'],
+          ['A pattern uses', 'red tile', 'blue tile', 'tiles'],
+          ['A bracelet uses', 'gold bead', 'silver bead', 'beads'],
+          ['A garden has', 'rose', 'tulip', 'plants'],
+        ][n(0, 3)]
         return [
-          (s ? 'A paint mix uses ' : 'A pattern uses ') +
-            many(a, 'red ' + (s ? 'drop' : 'tile')) +
-            ' for every ' +
-            many(b, 'blue ' + (s ? 'drop' : 'tile')) +
-            '. There are ' +
-            (mode === 'split' ? t + ' ' + (s ? 'drops' : 'tiles') + ' in all. How many are red?' : r + ' red ' + (s ? 'drops' : 'tiles') + '. How many ' + (mode === 'scale' ? 'are blue?' : (s ? 'drops' : 'tiles') + ' are there in all?')),
-          mode === 'split' ? r : mode === 'scale' ? b * k : t,
-          k + ' batches give ' + r + ' red and ' + b * k + ' blue, ' + t + ' total.',
-          [r, b * k, t, r + b - a].filter((v) => v > 0),
+          uses + ' ' + many(a, first) + ' for every ' + many(b, second) + '. There are ' +
+            (mode === 'split'
+              ? t + ' ' + things + ' in all. How many ' + first + 's are there?'
+              : one + ' ' + first + 's. How many ' + (mode === 'scale' ? second + 's are there?' : things + ' are there in all?')),
+          mode === 'split' ? one : mode === 'scale' ? two : t,
+          'The group repeats ' + k + ' times. That gives ' + one + ' and ' + two + ', ' + t + ' in all.',
+          [one, two, t, one + b - a],
         ]
       },
     )
@@ -1147,6 +1183,144 @@ add('data', 2, 'graphmore', 'Compare on a graph', 'Line up the bars. Count the e
 add('geometry', 2, 'sides', 'Count sides', 'Touch each side once.', (n) => {
   const x = n(3, 8)
   return ['How many sides does this shape have?', x, 'It has ' + x + ' sides and ' + x + ' corners.', undefined, 'shape', [x]]
+})
+// Shapes: flat ones, solid ones, and how they fit together.
+const solids = ['cube', 'sphere', 'cone', 'cylinder']
+add('geometry', 0, 'name', 'Find a shape', 'Look for corners. Count the sides.', (n) => {
+  const flat = ['circle', 'square', 'triangle', 'rectangle'],
+    s = flat[n(0, 3)]
+  return ['Which one is the ' + s + '?', s, { circle: 'A circle is round.', square: 'A square has 4 equal sides.', triangle: 'A triangle has 3 sides.', rectangle: 'A rectangle has 2 long sides and 2 short sides.' }[s]!, flat, undefined, undefined, { choose: true }]
+})
+add('geometry', 1, 'solid', 'Find a solid shape', 'A sphere is like a ball. A cylinder is like a can.', (n) => {
+  const s = solids[n(0, 3)]
+  return ['Which one is the ' + s + '?', s, { cube: 'A cube is like a box.', sphere: 'A sphere is like a ball.', cone: 'A cone has one point.', cylinder: 'A cylinder is like a can.' }[s]!, solids, undefined, undefined, { choose: true }]
+})
+add('geometry', 1, 'like', 'Solid shapes around you', 'Is it round? Is it flat on top?', (n) => {
+  const [thing, s] = [['⚽', 'sphere'], ['🏀', 'sphere'], ['🎲', 'cube'], ['🎁', 'cube'], ['🥫', 'cylinder'], ['🛢️', 'cylinder'], ['🍦', 'cone']][n(0, 6)]
+  return ['Which shape is most like this?', s, 'It looks like a ' + s + '.', solids, undefined, undefined, { show: [thing], choose: true }]
+})
+add('geometry', 1, 'flat', 'Flat or solid', 'You can hold a solid shape. A flat shape is like a picture on paper.', (n) => {
+  const solid = n(0, 1)
+  const s = solid ? solids[n(0, 3)] : ['circle', 'square', 'triangle', 'rectangle'][n(0, 3)]
+  return ['Is this shape flat or solid?', solid ? 'Solid' : 'Flat', 'A ' + s + ' is ' + (solid ? 'solid.' : 'flat.'), ['Flat', 'Solid'], undefined, undefined, { figure: ['shape', s] }]
+})
+add('geometry', 1, 'pieces', 'Shapes made of triangles', 'Touch each triangle once as you count.', (n) => {
+  const x = n(2, 6)
+  return ['How many triangles make this shape?', x, 'Count from 1 to ' + x + '.', undefined, undefined, undefined, { figure: ['cut', x] }]
+})
+add('geometry', 2, 'join', 'Put two shapes together', 'Think of the two pieces touching. Look at the outside edge.', (n) => {
+  const [pieces, s] = [['Two squares', 'rectangle'], ['Two half circles', 'circle'], ['Two triangles', 'square'], ['Two triangles', 'triangle']][n(0, 3)]
+  return ['Slide the two pieces together. What shape do they make?', s, pieces + ' make a ' + s + '.', ['circle', 'square', 'triangle', 'rectangle'], undefined, undefined, { figure: ['join', s], choose: true }]
+})
+add('geometry', 2, 'faces', 'Flat faces', 'A face is a flat side of a solid shape. A ball has none.', (n) => {
+  const i = n(0, 3)
+  const [ask, s, why] = [
+    ['only flat faces', 'cube', 'All 6 faces of a cube are flat.'],
+    ['no flat faces', 'sphere', 'A sphere is round all over.'],
+    ['just one flat face', 'cone', 'A cone has one flat face and one point.'],
+    ['two flat faces', 'cylinder', 'A cylinder has a flat top and a flat bottom.'],
+  ][i]
+  return ['Which shape has ' + ask + '?', s, why, solids, undefined, undefined, { choose: true }]
+})
+add('geometry', 3, 'cube', 'Parts of a cube', 'Some are hidden at the back. Count those too.', (n) => {
+  const [part, x, why] = ([
+    ['faces', 6, 'Top, bottom, front, back, left and right make 6 faces.'],
+    ['corners', 8, '4 corners on top and 4 below make 8.'],
+    ['edges', 12, '4 edges on top, 4 below and 4 going up make 12.'],
+  ] as const)[n(0, 2)]
+  return ['How many ' + part + ' does a cube have?', x, why, [6, 8, 12, x === 6 ? 3 : 9], undefined, undefined, { figure: ['shape', 'cube'] }]
+})
+// Reasoning before the numbers get big.
+add('logic', 0, 'kind', 'Which one does not belong', 'Say what each one is.', (n) => {
+  const animals = ['🐶', '🐱', '🐰', '🐻', '🐷', '🐸'],
+    food = ['🍎', '🍌', '🍕', '🍞', '🍇', '🍓'],
+    rides = ['🚗', '🚌', '🚂', '🚲', '✈️', '⛵']
+  const [ask, group, others] = ([
+    ['Which one is not an animal?', animals, food],
+    ['Which one is not food?', food, rides],
+    ['Which one can you not ride?', rides, food],
+  ] as [string, string[], string[]][])[n(0, 2)]
+  const i = n(0, 5),
+    odd = others[n(0, 5)]
+  return [ask, odd, 'The other three go together.', [odd, ...[0, 1, 2].map((k) => group[(i + k) % 6])], undefined, undefined, { choose: true }]
+})
+add('logic', 1, 'first', 'First and last', 'Think about how it grows.', (n) => {
+  const steps = [['🥚', '🐣', '🐔'], ['🌱', '🌿', '🌳'], ['👶', '👦', '👴']][n(0, 2)],
+    last = n(0, 1)
+  return ['These pictures show something growing. Which picture comes ' + (last ? 'last?' : 'first?'), steps[last * 2], 'It grows from small to big.', steps, undefined, undefined, { choose: true }]
+})
+add('logic', 1, 'clues', 'Follow two clues', 'Use one clue at a time. Cross out the ones that do not fit.', (n) => {
+  const pick = (list: string[]) => {
+    const i = n(0, list.length - 1)
+    return [list[i], list[(i + n(1, list.length - 1)) % list.length]]
+  }
+  const [color, other] = pick(['blue', 'red', 'green']),
+    [shape, no] = pick(['star', 'circle', 'triangle', 'square'])
+  return [
+    'It is ' + color + '. It is not a ' + no + '. Which one is it?',
+    color + ' ' + shape,
+    'The ' + color + ' ' + shape + ' fits both clues.',
+    [color + ' ' + no, other + ' ' + shape, other + ' ' + no],
+    undefined,
+    undefined,
+    { choose: true },
+  ]
+})
+add('logic', 2, 'compare3', 'Put three in order', 'Draw a line for each one. Which is at the end?', (n) => {
+  const all = ['Bolt', 'Bongo', 'Fuzz', 'Chomp', 'Ember'],
+    i = n(0, 4),
+    [a, b, c] = [all[i], all[(i + 1) % 5], all[(i + 3) % 5]],
+    top = n(0, 1),
+    [more, most, least] = [
+      ['taller', 'tallest', 'shortest'],
+      ['older', 'oldest', 'youngest'],
+      ['faster', 'fastest', 'slowest'],
+    ][n(0, 2)]
+  // The clue about the last two sometimes comes first.
+  const clues = [a + ' is ' + more + ' than ' + b + '.', b + ' is ' + more + ' than ' + c + '.']
+  return [(n(0, 1) ? clues : clues.reverse()).join(' ') + ' Who is the ' + (top ? most : least) + '?', top ? a : c, a + ', then ' + b + ', then ' + c + '.', [a, b, c]]
+})
+add('logic', 2, 'secret', 'Secret number', 'Try each number. Does it fit both clues?', (n) => {
+  const a = n(4, 15),
+    b = a + n(3, 6)
+  const x = n(a + 1, b - 1)
+  return ['My number is more than ' + a + '. It is less than ' + b + '. What could it be?', String(x), x + ' is more than ' + a + ' and less than ' + b + '.', [a, b, n(0, 1) ? b + 2 : a - 2].map(String), undefined, undefined, { choose: true }]
+})
+add('logic', 3, 'secreteven', 'Secret even or odd number', 'Even numbers make groups of two. Odd numbers leave one out.', (n) => {
+  const a = 2 * n(5, 40),
+    odd = n(0, 1),
+    x = a + 2 + odd
+  return [
+    'My number is ' + (odd ? 'odd' : 'even') + '. It is more than ' + a + '. It is less than ' + (a + 5) + '. What could it be?',
+    String(x),
+    x + ' is ' + (odd ? 'odd' : 'even') + ' and fits both other clues.',
+    [odd ? a + 2 : a + 3, a + 6 + odd, a - 2 + odd].map(String),
+    undefined,
+    undefined,
+    { choose: true },
+  ]
+})
+add('algebra', 3, 'twin', 'Two equal numbers', 'Think of doubles.', (n) => {
+  const x = n(3, 25)
+  return ['Two equal numbers make ' + 2 * x + '. What is each number?', x, x + ' + ' + x + ' = ' + 2 * x, [2 * x, 2 * x - 2, x + 1]]
+})
+// Reading simple graphs.
+for (const most of [true, false])
+  add('data', 1, most ? 'most' : 'fewest', most ? 'The most votes' : 'The fewest votes', 'Look for the ' + (most ? 'longest' : 'shortest') + ' bar.', (n) => {
+    const bars = [n(1, 2), n(3, 4), n(5, 6)],
+      turn = n(0, 2),
+      labels = ['Blue', 'Orange', 'Green']
+    const values = n(0, 1) ? labels.map((_, i) => bars[(i + turn) % 3]) : labels.map((_, i) => bars[(5 - i - turn) % 3])
+    const winner = labels[values.indexOf(most ? bars[2] : bars[0])]
+    return ['Which color got the ' + (most ? 'most' : 'fewest') + ' votes?', winner, winner + ' got ' + many(most ? bars[2] : bars[0], 'vote') + '.', labels, 'chart', values, { labels }]
+  })
+add('data', 2, 'tally', 'Read tally marks', 'Each crossed group is five. Count by fives, then count the rest.', (n) => {
+  const x = n(4, 19)
+  return ['How many do these marks show?', x, Math.floor(x / 5) + ' groups of 5 and ' + (x % 5) + ' more make ' + x + '.', undefined, undefined, undefined, { figure: ['tally', x] }]
+})
+add('data', 3, 'graphtotal', 'All the votes on a graph', 'Find each bar. Then add all three.', (n) => {
+  const v = [n(2, 9), n(2, 9), n(2, 9)]
+  return ['How many votes are there in all?', v[0] + v[1] + v[2], v.join(' + ') + ' = ' + (v[0] + v[1] + v[2]), [v[0] + v[1], v[1] + v[2], Math.max(...v)], 'chart', v, { labels: ['Blue', 'Orange', 'Green'] }]
 })
 function gcd(x: number, y: number): number {
   return y ? gcd(y, x % y) : x
@@ -1434,4 +1608,6 @@ const originals: Record<string, number> = {}
   }),
 )
 export const gradeOf = (id: string) => course[id]?.grade ?? originals[id]
+/** The goal that covers an id saved by any version of the app. */
+export const currentId = (id: string) => merged[id] ?? id
 export const byGrade = (a: string, b: string) => gradeOf(a) - gradeOf(b)

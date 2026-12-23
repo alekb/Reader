@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Question } from './curriculum'
 import { Polygon } from './Models'
+import { SHAPES } from './shapes'
 
 const SIDES: Record<string, number> = { triangle: 3, square: 4, pentagon: 5, hexagon: 6 }
 /** For children who cannot read the answers yet. */
-const SIGNS: Record<string, string> = { Yes: '👍', No: '👎', Blue: '🔵', Orange: '🟠' }
+const SIGNS: Record<string, string> = { Yes: '👍', No: '👎' }
+const PAINT: Record<string, string> = { blue: '#255ae7', orange: '#f27b32', green: '#0d897a', red: '#d13a3a' }
+const GLYPHS: Record<string, string> = { star: '★', circle: '●', triangle: '▲', square: '■' }
 const COLORS: Record<string, string> = { '●': '#255ae7', '★': '#c98200', '▲': '#d13a3a', '■': '#0d897a', '✿': '#c2449b' }
 
 /** Big numbers in groups of three, a true minus sign, and fractions with a real bar. */
@@ -91,10 +94,26 @@ export function Choice({ q, value }: { q: Question; value: string }) {
         {value}
       </span>
     )
-  if (SIDES[value])
+  const [color, glyph] = value.split(' ')
+  if (PAINT[color] && GLYPHS[glyph])
+    return (
+      <span className="text-5xl leading-none" role="img" aria-label={value} style={{ color: PAINT[color] }}>
+        {GLYPHS[glyph]}
+      </span>
+    )
+  if (SIDES[value] || SHAPES[value])
     return (
       <span className="grid justify-items-center gap-1">
-        <Polygon sides={SIDES[value]} width={64} />
+        {SHAPES[value] ? <Shape name={value} width={76} /> : <Polygon sides={SIDES[value]} width={64} />}
+        {value}
+      </span>
+    )
+  if (PAINT[value.toLowerCase()])
+    return (
+      <span>
+        <span aria-hidden="true" style={{ color: PAINT[value.toLowerCase()] }}>
+          ●{' '}
+        </span>
         {value}
       </span>
     )
@@ -109,6 +128,20 @@ export function Choice({ q, value }: { q: Question; value: string }) {
 const INK = '#272056',
   FILL = '#cfe0ff',
   LINE = '#255ae7'
+function Shape({ name, width }: { name: string; width: number }) {
+  return (
+    <svg viewBox="0 0 100 90" width={width} aria-hidden="true">
+      {SHAPES[name]}
+    </svg>
+  )
+}
+/** Two pieces with a gap between them, by the shape they make. */
+const PIECES: Record<string, [string, string]> = {
+  rectangle: ['M38 33 H102 V97 H38 Z', 'M138 33 H202 V97 H138 Z'],
+  circle: ['M108 15 A50 50 0 0 0 108 115 Z', 'M132 15 A50 50 0 0 1 132 115 Z'],
+  square: ['M64 28 V112 H148 Z', 'M84 14 H168 V98 Z'],
+  triangle: ['M106 20 V110 H42 Z', 'M134 20 V110 H198 Z'],
+}
 function Label({ x, y, children }: { x: number; y: number; children: ReactNode }) {
   return (
     <text x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="15" fontWeight="800" fill={children === '?' ? '#c2410c' : INK}>
@@ -124,6 +157,43 @@ function Figure({ figure: [kind, ...labels] }: { figure: NonNullable<Question['f
   const dash = { stroke: INK, strokeWidth: 2, strokeDasharray: '5 4' }
   const draw = () => {
     switch (kind) {
+      case 'shape':
+        return SHAPES[a] ? (
+          <g transform="translate(62 8) scale(1.25)">{SHAPES[a]}</g>
+        ) : (
+          <path d={a === 'square' ? 'M75 20 H165 V110 H75 Z' : 'M120 15 L175 110 H65 Z'} fill={LINE} />
+        )
+      case 'cut': {
+        // From the middle out to every corner; two triangles make a square cut once.
+        const count = Number(a)
+        const corner = (i: number) => {
+          const turn = ((i + (count === 4 ? 0.5 : 0)) * 2 * Math.PI) / count
+          return [120 + 60 * Math.sin(turn), (count === 3 ? 76 : 66) - 60 * Math.cos(turn)].join(' ')
+        }
+        const parts =
+          count === 2
+            ? ['M75 20 V110 H165 Z', 'M75 20 H165 V110 Z']
+            : Array.from({ length: count }, (_, i) => 'M120 ' + (count === 3 ? 76 : 66) + ' L' + corner(i) + ' L' + corner(i + 1) + ' Z')
+        return parts.map((d, i) => <path key={d} d={d} {...shape} fill={i % 2 ? '#afc9fb' : FILL} />)
+      }
+      case 'join':
+        return PIECES[a].map((d) => <path key={d} d={d} {...shape} />)
+      case 'tally': {
+        const total = Number(a),
+          width = Math.ceil(total / 5) * 52 - 12
+        return Array.from({ length: total }, (_, i) => {
+          const left = 120 - width / 2 + Math.floor(i / 5) * 52
+          return (
+            <path
+              key={i}
+              d={i % 5 === 4 ? 'M' + (left - 5) + ' 88 L' + (left + 38) + ' 44' : 'M' + (left + (i % 5) * 11) + ' 40 V92'}
+              stroke={i % 5 === 4 ? '#f27b32' : INK}
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          )
+        })
+      }
       case 'rect':
         return (
           <>
@@ -261,7 +331,7 @@ function Figure({ figure: [kind, ...labels] }: { figure: NonNullable<Question['f
     }
   }
   return (
-    <svg viewBox="0 0 240 132" className="figure" role="img" aria-label={'Drawing for the question: ' + labels.filter((v) => v !== '').join(', ')}>
+    <svg viewBox="0 0 240 132" className="figure" role="img" aria-label={kind === 'cut' || kind === 'tally' ? 'Drawing to count' : 'Drawing for the question: ' + labels.filter((v) => v !== '').join(', ')}>
       {draw()}
     </svg>
   )

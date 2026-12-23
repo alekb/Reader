@@ -9,7 +9,8 @@ import { sfx } from '../speech/sfx'
 
 import { Stage } from '../components/Stage'
 import { cue } from '../components/cast'
-import { train } from './train'
+import { ride } from './train'
+import { graphemeLabel } from '../content/graphemes'
 type Card = { skill: string; prompt: string; choices: string[]; why: string; sound?: string; audio?: boolean }
 function card(skill: string, prompt: string, choices: string, why: string, audio = false): Card {
   return { skill, prompt, choices: choices.split('|'), why, audio }
@@ -283,13 +284,12 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
 }
 export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolean }) {
   const study = useProgress((s) => s.study)
-  const [deck] = useState(() => shuffle(train).slice(0, daily ? 2 : train.length))
+  const [deck] = useState(() => ride(useProgress.getState().progress, daily ? 2 : 10))
   const [i, set] = useState(0)
   const [cars, add] = useState(0)
   const [attempts, tries] = useState(0)
   const [done, finish] = useState(false)
-  const [word, parts] = deck[i]
-  const sounds = parts.split(' ')
+  const [word, sounds] = deck[i]
   useEffect(() => {
     void speakWord(word)
     return () => stopSpeaking()
@@ -311,7 +311,7 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
             <span>🚂</span>
             {Array.from({ length: cars }, (_, n) => (
               <span key={n}>
-                🚃{done && <em>{GPC_BY_ID[sounds[n]].grapheme}</em>}
+                🚃{done && <em>{graphemeLabel(sounds[n], GPC_BY_ID[sounds[n]].grapheme)}</em>}
               </span>
             ))}
           </div>
@@ -341,7 +341,7 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
       {done ? (
         <>
           <p>
-            {word} · {sounds.map((id) => GPC_BY_ID[id].grapheme).join(' · ')}
+            {word} · {sounds.map((id) => graphemeLabel(id, GPC_BY_ID[id].grapheme)).join(' · ')}
           </p>
           <button
             className="btn btn-primary"

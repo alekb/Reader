@@ -5,6 +5,7 @@
  * has been taught. Words with an emoji can be used in picture-matching games.
  */
 import { GPC_BY_ID, groupOf } from './gpcs'
+import { graphemeLabel } from './graphemes'
 
 export interface DecodableWord {
   word: string
@@ -100,6 +101,13 @@ const RAW: string[] = [
   'wh-e-n', 'wh-i-ch', 'wh-i-p', 'wh-ee-l:🛞', 'wh-i-s-k', 'wh-i_e-t:⚪', 'wh-a_e-l:🐳', 'wh-i-s-p-er:🤫',
   'ph-o_e-n:📱', 'g-r-a-ph:📊', 'd-o-l-ph-i-n:🐬', 'a-l-ph-a-b-e-t:🔤', 'e-l-e-ph-a-n-t:🐘',
   'n-ew:✨', 'f-ew', 'ch-ew:🍬', 's-t-ew:🍲', 'g-r-ew', 'f-l-ew', 'b-l-ew', 'd-r-ew', 'th-r-ew',
+  // Group 17: endings
+  'j-u-m-p-ing:🤸', 's-i-ng-ing:🎤', 'f-i-sh-ing:🎣', 'r-u-nn-ing:🏃', 's-w-i-mm-ing:🏊', 's-l-ee-p-ing:😴', 'r-ai-n-ing:🌧️', 'c-oo_short-k-ing:👨‍🍳',
+  'd-r-aw-ing:✏️', 'r-ea-d-ing:📖', 'p-l-ay-ing:🎮', 'b-ar-k-ing', 'd-i-gg-ing:⛏️', 'c-l-a-pp-ing:👏',
+  'j-u-m-p-ed_t', 'h-e-l-p-ed_t', 'k-i-ck-ed_t', 'w-i-sh-ed_t', 'p-a-ck-ed_t', 'm-i-ss-ed_t', 'b-ar-k-ed_t', 'h-o-pp-ed_t', 's-t-o-pp-ed_t', 'd-r-o-pp-ed_t',
+  'r-ai-n-ed_d', 'p-l-ay-ed_d', 's-ai-l-ed_d', 'f-i-ll-ed_d', 'y-e-ll-ed_d', 'h-u-gg-ed_d', 'g-r-i-nn-ed_d', 'c-l-ea-n-ed_d', 'b-u-zz-ed_d',
+  'h-u-n-t-ed_id', 'w-ai-t-ed_id', 'p-ai-n-t-ed_id', 'l-a-n-d-ed_id', 'm-e-l-t-ed_id', 'n-ee-d-ed_id', 'sh-ou-t-ed_id', 'p-l-a-n-t-ed_id',
+  'f-a-s-t-est', 'l-o-ng-est', 'b-i-gg-est:🐘', 'd-ar-k-est', 'h-igh-est', 'l-ou-d-est', 'd-ee-p-est', 'th-i-ck-est', 's-o-f-t-est',
 ]
 
 /** Double letters not in the GPC list (tt, mm, nn, dd) map to their single-letter sound. */
@@ -133,6 +141,12 @@ function hasAdjacentConsonants(gpcs: string[]): boolean {
   return false
 }
 
+/** The letters of each sound as they stand in the word: h-a-mm-er. Split digraphs keep their "a_e" label. */
+export function wordTiles(w: DecodableWord): string[] {
+  const segments = letterSegments(w)
+  return w.gpcs.map((id, i) => (id.endsWith('_e') ? graphemeLabel(id, '') : [...w.word].filter((_, k) => segments[k] === i).join('')))
+}
+
 export const WORDS: DecodableWord[] = RAW.map(parse)
 export const WORD_BY_TEXT: Record<string, DecodableWord> = Object.fromEntries(WORDS.map((w) => [w.word, w]))
 
@@ -156,11 +170,13 @@ export function letterSegments(w: DecodableWord): number[] {
       splitIdx = i
       return
     }
-    const len = gpc.grapheme.length
+    // A doubled letter is one sound: both m's in "hammer" light up together.
+    const next = GPC_BY_ID[w.gpcs[i + 1]]?.grapheme[0]
+    const doubled = gpc.grapheme.length === 1 && !gpc.vowel && next !== gpc.grapheme && w.word[out.length] === gpc.grapheme && w.word[out.length + 1] === gpc.grapheme
+    const len = gpc.grapheme.length + (doubled ? 1 : 0)
     for (let k = 0; k < len; k++) out.push(i)
   })
-  // Handle double-letter aliases (tt etc.) which were collapsed to a single sound:
-  // the word string was built from raw parts, so lengths may differ. Pad from the raw word.
+  // Anything still unmatched belongs to the last sound:
   while (out.length < w.word.length - (splitIdx >= 0 ? 1 : 0)) out.push(out[out.length - 1] ?? 0)
   if (splitIdx >= 0) out.push(splitIdx)
   return out.slice(0, w.word.length)

@@ -2,14 +2,13 @@ import { profileKey } from '../../tutor/speech'
 import { Voice } from '../../tutor/Voice'
 import { useProgress } from '../../store/progressStore'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GPC_BY_ID } from '../../content/gpcs'
-import { WORDS } from '../../content/words'
+import { WORDS, wordTiles } from '../../content/words'
 import type { DecodableWord } from '../../content/words'
 import { makeNonsenseWord } from '../../engine/nonsense'
 import { say, speakSound, speakWord } from '../../speech/phonics'
 import { pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
-import { GraphemeTiles, graphemeLabel } from '../ui'
+import { GraphemeTiles } from '../ui'
 import { cue } from '../cast'
 import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
@@ -22,10 +21,6 @@ interface Props extends ActivityProps {
 
 function isNonsense(w: DecodableWord): boolean {
   return w.group === 0
-}
-
-function tiles(w: DecodableWord): string[] {
-  return w.gpcs.map((id) => graphemeLabel(id, GPC_BY_ID[id].grapheme))
 }
 
 /** Step 4: blend words. Sound it out, say it fast, then prove it with a quick check. */
@@ -129,7 +124,7 @@ export function BlendWords({ words, knownGpcIds, onResult, onDone }: Props) {
         {alien && <div className="rounded-full bg-violet-200 px-4 py-1 text-sm font-extrabold text-violet-800">ALIEN WORD · not a real word</div>}
         <div className="my-4">
           <GraphemeTiles
-            segments={tiles(word)}
+            segments={wordTiles(word)}
             active={active}
             onTap={(i) => {
               prompts.current++
