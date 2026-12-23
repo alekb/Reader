@@ -9,6 +9,7 @@ import type { CharacterBase } from '../content/characters'
 import { PAINT_BY_ID, PART_BY_ID, levelFor } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { pickSticker } from '../content/stickers'
+import { addTo, worldOf, type StickerWorld } from '../content/stickerWorld'
 import type { ActivityResult, ChildRecord, Progress, SessionLog } from '../engine/types'
 import { applyResult, createProgress, introduce, markWritten, migrateProgress, xpFor } from '../engine/progress'
 import { advanceGroups, newlyUnlockedIds } from '../engine/curriculum'
@@ -83,6 +84,7 @@ interface ProgressState {
   setCharacter: (base: CharacterBase) => void
   /** Hatch today's surprise egg; returns the sticker id or null if none is available. */
   decorate: (patch:Partial<NonNullable<Progress['haven']>>)=>void
+  arrangeStickers: (patch: Partial<Pick<StickerWorld, 'items' | 'night'>>) => void
   updateMath: (change:(m:MathData)=>MathData)=>void
   study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
   tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
@@ -296,6 +298,12 @@ export const useProgress = create<ProgressState>()(
         const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
         set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
       },
+      arrangeStickers: (patch) => {
+        const p = get().progress
+        if (!p) return
+        const now = Date.now()
+        set({ progress: { ...p, stickerWorld: { ...worldOf(p), ...patch, changedAt: now }, updatedAt: now }, dirty: get().dirty + 1 })
+      },
       updateMath: (change) => {
         const p=get().progress
         if(!p)return
@@ -333,7 +341,11 @@ export const useProgress = create<ProgressState>()(
         const today = dayKey(Date.now())
         if (p.lastEggDay === today) return null
         const sticker = pickSticker(p.stickers)
-        set({ progress: { ...p, stickers: [...p.stickers, sticker.id], lastEggDay: today, xp: p.xp + 5, updatedAt: Date.now() }, dirty: get().dirty + 1 })
+        const now = Date.now()
+        // It moves straight into the sticker world.
+        const world = worldOf(p)
+        const stickerWorld = { ...world, items: addTo(world.items, sticker.id), changedAt: now }
+        set({ progress: { ...p, stickers: [...p.stickers, sticker.id], stickerWorld, lastEggDay: today, xp: p.xp + 5, updatedAt: now }, dirty: get().dirty + 1 })
         return sticker.id
       },
 

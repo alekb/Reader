@@ -39,6 +39,11 @@ function mergeHaven(a:Progress['haven'],b:Progress['haven']){
   return {...((a.changedAt??0)>=(b.changedAt??0)?a:b),trees:Math.max(a.trees,b.trees),hatched:[...new Set([...(a.hatched??[]),...(b.hatched??[])])]}
 }
 
+/** Both devices' stickers are kept anyway; the arrangement is whichever the child touched last. */
+function latestWorld(a: Progress['stickerWorld'], b: Progress['stickerWorld']) {
+  return a && b ? (a.changedAt >= b.changedAt ? a : b) : (a ?? b)
+}
+
 /** Merge two progress snapshots without losing work done on either device. */
 export function mergeProgress(localIn: Progress | null, remoteIn: Progress | null): Progress | null {
   const local = localIn ? migrateProgress(localIn) : null
@@ -62,6 +67,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
     ...(math?{math}:{}),
     ...(local.tutor||remote.tutor?{tutor:mergeTutor(local.tutor,remote.tutor)}:{}),
     ...(local.haven||remote.haven?{haven:mergeHaven(local.haven,remote.haven)}:{}),
+    ...(local.stickerWorld || remote.stickerWorld ? { stickerWorld: latestWorld(local.stickerWorld, remote.stickerWorld) } : {}),
     xp: Math.max(combinedXp(local), combinedXp(remote)),
     wordsRead: Math.max(local.wordsRead, remote.wordsRead),
     knownWords: maxMap(local.knownWords, remote.knownWords),

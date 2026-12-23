@@ -132,7 +132,7 @@ function UpdateBanner() {
         <li>Open the downloaded file (from the notification or Downloads) and tap Update.</li>
         <li>The first time, Android asks you to allow installs from the browser. Allow it, then go back.</li>
       </ol>
-      <div className="mt-1 text-sm text-ink/70">Progress, stickers and looks stay on this phone through the update.</div>
+      <div className="mt-1 text-sm text-ink/70">Progress, collections and looks stay on this phone through the update.</div>
       <button
         disabled={opening}
         onClick={async () => {

@@ -29,5 +29,5 @@ export function questFor(step: Step, wins: number, last: string) {
     return lit ? (i === reached - 1 && found) || SAFARI[i % SAFARI.length] : '🌿'
   }
   const count = step.kind === 'newSound' ? wins + ' finds' : reached === total ? '✓' : reached + ' / ' + total
-  return { title, scene, total, reached, prop, count }
+  return { title, scene, total, reached, prop, count, focus: step.kind === 'newSound' }
 }

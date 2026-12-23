@@ -42,12 +42,14 @@ export interface Progress {
    * before the guide existed are missing, so lessons bring them back to write again.
    */
   writtenGpcs: string[]
-  /** Sticker ids collected from the daily surprise egg. */
   haven?: {roof:number; trees:number; pet:number; hatched?:number[]; changedAt?:number}
   math?: import('../math/engine').MathData
   tutor?: import('../tutor/learning').Tutor
   treasures: number[]
+  /** Sticker ids collected from the daily surprise egg. */
   stickers: string[]
+  /** Where the child put their stickers (absent until first arranged). */
+  stickerWorld?: import('../content/stickerWorld').StickerWorld
   /** Day key of the last hatched egg (one per day). */
   lastEggDay: string
   /** Stars earned (effort-based XP). */

@@ -120,6 +120,9 @@ export function Haven() {
           })}
         </div>
       </div>
+      <button className="btn btn-secondary" onClick={() => nav('/stickers')}>
+        🌈 Play in Buddy World
+      </button>
       <button className="btn btn-primary" onClick={() => nav('/wardrobe')}>
         Try on costumes
       </button>
