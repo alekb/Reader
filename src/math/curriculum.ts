@@ -54,7 +54,26 @@ export type Model =
   | 'scale'
   | 'spinner'
   | 'pattern'
-export type Question = {
+/** A picture the question cannot do without, so it shows with the words every time. */
+export type Prompt = {
+  /** Things to count, in rows of five. A list that ends in "?" is a pattern, in one line. */
+  show?: string[]
+  /** Groups to choose between. Each is drawn on its own answer button. */
+  groups?: Record<string, string[]>
+  /** A labelled drawing: its kind, then the labels. */
+  figure?: [kind: string, ...labels: (string | number)[]]
+  /** Names for the bars of a chart. */
+  labels?: string[]
+  /** More than one answer would fit, or the answers are pictures: the child must always see the choices. */
+  choose?: boolean
+  /** Says what the model below it shows. */
+  caption?: string
+}
+/** "1 cube", "3 cubes" */
+const amount = (x: number | string, one: string) => x + ' ' + one + (Number(x) === 1 ? '' : 's')
+/** The picture is the answer, so a word under it would give it away. */
+export const asksName = (q: { text: string }) => q.text.startsWith('Which one is the')
+export type Question = Prompt & {
   title: string
   text: string
   answer: string
@@ -101,6 +120,7 @@ export function generate(id: string, seed: number, story = false): Question {
     options: Value[] = [],
     action?: Question['action'],
     trap?: Value,
+    prompt?: Prompt,
   ): Question => {
     const answer = String(value)
     const choices = Array.from(new Set([answer, ...options.map(String), ...(trap === undefined ? [] : [String(trap)])]))
@@ -126,14 +146,16 @@ export function generate(id: string, seed: number, story = false): Question {
       values,
       action,
       trap: trap === undefined ? undefined : String(trap),
+      ...prompt,
     }
   }
+  const draw = (count: number, thing = '●') => Array.from({ length: count }, () => thing)
   const plus = (x: number, y: number) =>
-    story ? friend + ' has ' + x + ' ' + item + ' and finds ' + y + ' more. How many now?' : x + ' + ' + y + ' = ?'
+    story ? friend + ' has ' + x + ' ' + item + ' and finds ' + y + ' more. How many ' + item + ' does ' + friend + ' have now?' : x + ' + ' + y + ' = ?'
   const minus = (x: number, y: number) =>
-    story ? friend + ' had ' + x + ' ' + item + ' and gave away ' + y + '. How many are left?' : x + ' − ' + y + ' = ?'
+    story ? friend + ' had ' + x + ' ' + item + ' and gave away ' + y + '. How many ' + item + ' are left?' : x + ' − ' + y + ' = ?'
   const times = (x: number, y: number) =>
-    story ? friend + ' packs ' + x + ' boxes with ' + y + ' ' + item + ' each. How many in all?' : x + ' × ' + y + ' = ?'
+    story ? friend + ' packs ' + x + ' boxes. Each box has ' + y + ' ' + item + '. How many ' + item + ' in all?' : x + ' × ' + y + ' = ?'
   const equal = 'Each group must have the same number.'
   const sides = ['triangle', 'square', 'pentagon', 'hexagon'],
     edges = n(3, 6),
@@ -150,7 +172,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'match':
       return q(
         'Matching',
-        'Find another ' + s + '.',
+        'Which shape is the same?',
         s,
         'Count the straight sides.',
         s + ' has ' + edges + ' sides.',
@@ -162,12 +184,15 @@ export function generate(id: string, seed: number, story = false): Question {
       return q(
         'Comparing lengths',
         'Which ribbon is longer?',
-        c,
+        b % 2 ? 'Blue' : 'Orange',
         'Compare their ends from the same starting point.',
-        c + ' is more than ' + a + '.',
+        'The ' + (b % 2 ? 'blue' : 'orange') + ' ribbon is longer.',
         'bars',
-        [a, c],
-        [a, c],
+        b % 2 ? [c, a] : [a, c],
+        ['Blue', 'Orange'],
+        undefined,
+        undefined,
+        { labels: ['Blue', 'Orange'] },
       )
     case 'sort':
       return q('Sorting', 'How many blue beads?', a, 'Only touch blue beads.', a + ' are blue. Ignore the orange ones.', 'dots', [
@@ -203,7 +228,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'build':
       return q(
         'Make a set',
-        'Give ' + friend + ' ' + c + ' apples.',
+        'Put ' + c + ' apples in the box.',
         c,
         'Add one apple each time you count.',
         'Stop when you reach ' + c + '.',
@@ -215,7 +240,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'skip':
       return q(
         'Counting in twos',
-        'Count by twos. ' + 2 * a + ', ' + (2 * a + 2) + ', ' + (2 * a + 4) + ', ?',
+        'Count by twos. What number comes next? ' + 2 * a + ', ' + (2 * a + 2) + ', ' + (2 * a + 4) + ', ?',
         2 * a + 6,
         'Jump two more.',
         'Each step adds 2.',
@@ -226,17 +251,20 @@ export function generate(id: string, seed: number, story = false): Question {
       return q(
         'More or fewer',
         'Which group has more beads?',
-        c,
+        d % 2 ? 'A' : 'B',
         'Pair up the beads. Which group has extras?',
-        c + ' is greater than ' + a + '.',
-        'dots',
-        [c, a, 1],
-        [a, c],
+        c + ' is more than ' + a + '.',
+        undefined,
+        [],
+        ['A', 'B'],
+        undefined,
+        undefined,
+        { groups: d % 2 ? { A: draw(c), B: draw(a) } : { A: draw(a), B: draw(c) } },
       )
     case 'order':
       return q(
         'Ordering',
-        'Which number comes just before ' + large + '?',
+        'What number comes just before ' + large + '?',
         large - 1,
         'Go one step left.',
         'Subtract 1.',
@@ -246,7 +274,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'bond':
       return q(
         'Number bonds',
-        'Fill the empty spaces. How many more make ten?',
+        'Fill the empty spaces to make ten. How many more do you need?',
         10 - c,
         'Each row holds five.',
         'Together ' + c + ' and ' + (10 - c) + ' make 10.',
@@ -293,7 +321,7 @@ export function generate(id: string, seed: number, story = false): Question {
         plus(10 * a + c, 10 * b + 5),
         10 * sum + c + 5,
         'Exchange ten single cubes for a rod.',
-        c + 5 + ' ones become 1 ten and ' + (c - 5) + ' ones.',
+        c + 5 + ' ones become 1 ten and ' + amount(c - 5, 'one') + '.',
         'blocks',
         [sum, c + 5],
       )
@@ -346,7 +374,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'What number do the blocks show?',
         large,
         'Each rod is worth ten.',
-        t + ' tens plus ' + u + ' ones make ' + large + '.',
+        amount(t, 'ten') + ' plus ' + amount(u, 'one') + ' make ' + large + '.',
         'blocks',
         [t, u],
       )
@@ -356,7 +384,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'Build ' + large + ' using tens and ones.',
         large,
         'Use one rod for each ten.',
-        t + ' rods and ' + u + ' cubes make ' + large + '.',
+        amount(t, 'rod') + ' and ' + amount(u, 'cube') + ' make ' + large + '.',
         'blocks',
         [0, 0],
         [],
@@ -387,7 +415,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'million':
       return q(
         'Millions',
-        'What is the value of the first digit in ' + a + ',0' + t + '0,000?',
+        'What is the value of the digit ' + a + ' in ' + a + ',0' + t + '0,000?',
         a * 1000000,
         'Read in groups of three digits.',
         a + ' millions is ' + a * 1000000 + '.',
@@ -398,7 +426,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'array':
       return q(
         'Equal rows',
-        'How many in ' + a + ' rows of ' + b + '?',
+        'There are ' + a + ' rows with ' + b + (b === 1 ? ' block' : ' blocks') + ' in each row. How many blocks in all?',
         g,
         'Count one row at a time.',
         a + ' groups of ' + b + ' make ' + g + '.',
@@ -437,7 +465,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'share':
       return q(
         'Equal shares',
-        'Share ' + g + ' bananas equally among ' + a + ' friends. How many each?',
+        'Share ' + g + ' bananas equally among ' + a + ' friends. How many are for each one?',
         b,
         equal,
         a + ' groups of ' + b + ' use all ' + g + '.',
@@ -449,7 +477,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'inverse':
       return q(
         'Inverse operations',
-        story ? 'Share ' + c * d + ' ' + item + ' equally among ' + c + ' friends. How many each?' : c * d + ' ÷ ' + c + ' = ?',
+        story ? 'Share ' + c * d + ' ' + item + ' equally among ' + c + ' friends. How many are for each one?' : c * d + ' ÷ ' + c + ' = ?',
         d,
         'What times ' + c + ' gives ' + c * d + '?',
         c + ' times ' + d + ' is ' + c * d + '.',
@@ -463,7 +491,7 @@ export function generate(id: string, seed: number, story = false): Question {
       const left = pick(a)
       return q(
         'Remainders',
-        'Pack ' + (g + left) + ' apples in bags of ' + a + '. How many loose apples?',
+        'You have ' + (g + left) + ' apples. You put ' + a + ' in each bag. How many apples are left over when no more bags can be filled?',
         left,
         'Make as many full bags as possible.',
         b + ' full bags hold ' + g + '. There are ' + left + ' left.',
@@ -494,7 +522,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'unit':
       return q(
         'Unit fractions',
-        'Which is larger for equal pizzas?',
+        'Two pizzas are the same size. Which slice is bigger?',
         frac(1, den - 1),
         'More equal slices mean smaller pieces.',
         'One of fewer pieces is bigger.',
@@ -507,7 +535,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'equivalent':
       return q(
         'Equivalent fractions',
-        frac(num, den) + ' = ? / ' + den * 2,
+        frac(num, den) + ' = ?/' + den * 2,
         num * 2,
         'Double both parts of the fraction.',
         'Each slice splits in two.',
@@ -522,7 +550,7 @@ export function generate(id: string, seed: number, story = false): Question {
         'The size of each part stays the same.',
         'Add the top numbers and keep the bottom number.',
         'slice',
-        [den, num],
+        [den, num, den],
         [frac(num + 1, den * 2), frac(num, den), frac(num + 1, den + 1)],
       )
     case 'tenths':
@@ -553,7 +581,7 @@ export function generate(id: string, seed: number, story = false): Question {
         money(large / 10) + ' + 0.0' + b + ' = ?',
         money((10 * large + b) / 100),
         'Align the decimal points.',
-        'Add ' + b + ' hundredths.',
+        'Add ' + amount(b, 'hundredth') + '.',
         undefined,
         [],
         [money((large + b) / 10), money(large / 10), money((large + b) / 100)],
@@ -572,17 +600,21 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'ratio':
       return q(
         'Scale a ratio',
-        'For every ' + a + ' blue tiles use ' + b + ' red. With ' + a * k + ' blue, how many red?',
+        'A pattern uses ' + b + ' red ' + (b === 1 ? 'tile' : 'tiles') + ' for every ' + a + ' blue tiles. There are ' + a * k + ' blue tiles. How many red tiles are there?',
         b * k,
         'Find the scale factor for blue.',
         'Multiply both counts by ' + k + '.',
         'bars',
         [a, b],
+        [],
+        undefined,
+        undefined,
+        { labels: ['Blue', 'Red'] },
       )
     case 'rate':
       return q(
         'Unit rates',
-        a + ' notebooks cost $' + g + '. How much for one in dollars?',
+        a + ' notebooks cost $' + g + '. How many dollars does one notebook cost?',
         b,
         'Divide cost by quantity.',
         g + ' divided by ' + a + ' gives ' + b + '.',
@@ -593,12 +625,12 @@ export function generate(id: string, seed: number, story = false): Question {
         'What is ' + 25 * b + '% of ' + 4 * c + '?',
         b * c,
         '25 percent is one quarter.',
-        'One quarter is ' + c + '. Take ' + b + ' quarters.',
+        'One quarter is ' + c + '. Take ' + amount(b, 'quarter') + '.',
       )
     case 'sale':
       return q(
         'Discounts',
-        'A $' + 10 * c + ' coat is ' + 10 * a + '% off. How many dollars do you pay?',
+        'A coat costs $' + 10 * c + '. It is on sale for ' + 10 * a + '% off. How many dollars do you pay?',
         (10 - a) * c,
         'Subtract the discount from the original cost.',
         'Save $' + a * c + ' from $' + 10 * c + '.',
@@ -610,14 +642,14 @@ export function generate(id: string, seed: number, story = false): Question {
         s,
         'Trace the outline.',
         'A ' + s + ' has ' + edges + ' sides.',
-        'shape',
-        [edges],
+        undefined,
+        [],
         sides,
       )
     case 'corner':
       return q(
         'Corners',
-        'How many corners are there?',
+        'How many corners does this shape have?',
         edges,
         'Count each meeting of two sides once.',
         edges + ' sides meet at ' + edges + ' corners.',
@@ -635,7 +667,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'angle':
       return q(
         'Angles',
-        'How many degrees in ' + b + ' quarter turns?',
+        'You make ' + b + ' quarter ' + (b === 1 ? 'turn' : 'turns') + '. How many degrees is that?',
         90 * b,
         'One right angle is 90 degrees.',
         b + ' times 90.',
@@ -646,18 +678,18 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'coord':
       return q(
         'Coordinates',
-        'Start at (0, 0). Move right ' + a + ' and up ' + c + '. Where are you?',
-        a + ', ' + c,
+        'You start at the point (0, 0). You move right ' + a + ' and up ' + c + '. What point are you at?',
+        '(' + a + ', ' + c + ')',
         'Horizontal comes first.',
         'Write x before y.',
         undefined,
         [],
-        [c + ', ' + a, a + ', 0', '0, ' + c],
+        ['(' + c + ', ' + a + ')', '(' + a + ', 0)', '(0, ' + c + ')'],
       )
     case 'turn':
       return q(
         'Rotation',
-        'Face north. Turn clockwise ' + b + ' quarter turns. Where do you face?',
+        'You face north. You make ' + b + ' quarter ' + (b === 1 ? 'turn' : 'turns') + ' clockwise. Which way do you face now?',
         ['North', 'East', 'South', 'West'][b % 4],
         'Each turn moves one direction around the compass.',
         'Follow north, east, south, west, then north.',
@@ -670,9 +702,9 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'metre':
       return q(
         'Convert units',
-        a + ' metres = ? centimetres',
+        a + ' meters = ? centimeters',
         a * 100,
-        'A metre contains 100 centimetres.',
+        'A meter contains 100 centimeters.',
         a + ' groups of 100.',
         undefined,
         [],
@@ -681,12 +713,16 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'perimeter':
       return q(
         'Perimeter',
-        'A rectangle is ' + c + ' by ' + a + '. What is its perimeter?',
+        'A rectangle is ' + c + ' units long and ' + a + ' units wide. What is its perimeter?',
         2 * (c + a),
         'Count all four outside edges.',
         c + ' + ' + a + ' + ' + c + ' + ' + a + '.',
-        'grid',
-        [a, c],
+        undefined,
+        [],
+        [],
+        undefined,
+        c * a === 2 * (c + a) ? undefined : c * a,
+        { figure: ['rect', c, a] },
       )
     case 'area':
       return q(
@@ -701,7 +737,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'volume':
       return q(
         'Volume',
-        'A box is ' + a + ' by ' + b + ' by ' + c + '. How many unit cubes fill it?',
+        'A box is ' + a + ' units long, ' + b + (b === 1 ? ' unit' : ' units') + ' wide and ' + c + ' units high. How many unit cubes fill it?',
         g * c,
         'Find the area of one layer.',
         g + ' cubes per layer times ' + c + ' layers.',
@@ -734,7 +770,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'elapsed':
       return q(
         'Elapsed time',
-        'From ' + a + ':45 to ' + (a + 1) + ':' + 10 * b + ', how many minutes?',
+        'How many minutes are there from ' + a + ':45 to ' + (a + 1) + ':' + 10 * b + '?',
         15 + 10 * b,
         'First reach the next hour.',
         '15 plus ' + 10 * b + ' minutes.',
@@ -742,7 +778,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'week':
       return q(
         'Calendars',
-        a + ' weeks and ' + b + ' days. How many days?',
+        'How many days are in ' + a + ' weeks and ' + b + (b === 1 ? ' day?' : ' days?'),
         7 * a + b,
         'A week lasts seven days.',
         7 * a + ' days plus ' + b + ' more.',
@@ -753,24 +789,28 @@ export function generate(id: string, seed: number, story = false): Question {
         'How many cents altogether?',
         price + b,
         'Count the fives first.',
-        price + ' cents plus ' + b + ' cents.',
+        price + ' cents plus ' + amount(b, 'cent') + '.',
         'coins',
         [k, b],
       )
     case 'change':
       return q(
         'Make change',
-        'Pay $10 for a $' + d + ' toy. How many dollars back?',
+        'A toy is $' + d + '. You pay with $10. How many dollars do you get back?',
         10 - d,
         'Count up to ten.',
         d + ' plus ' + (10 - d) + ' is ten.',
         'bars',
         [10, d],
+        [],
+        undefined,
+        undefined,
+        { labels: ['Pay', 'Toy'] },
       )
     case 'budget':
       return q(
         'Budget',
-        'You have $' + (large + g) + '. Buy ' + a + ' books for $' + b + ' each. Dollars left?',
+        'You have $' + (large + g) + '. You buy ' + a + ' books for $' + b + ' each. How many dollars do you have left?',
         large,
         'Find the total spent first.',
         'You spent $' + g + '.',
@@ -778,7 +818,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'profit':
       return q(
         'Profit',
-        'Make ' + a + ' toys for $' + b + ' each and sell for $' + c + ' each. Total profit in dollars?',
+        'You make ' + a + ' toys. Each toy costs $' + b + ' to make and sells for $' + c + '. How many dollars of profit do you make in all?',
         a * (c - b),
         'Find profit per toy first.',
         'Each toy earns $' + (c - b) + ' after costs.',
@@ -786,21 +826,29 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'interest':
       return q(
         'Simple interest',
-        'Save $' + a * 100 + ' at ' + b + '% simple interest per year. Interest in dollars after two years?',
+        'You save $' + a * 100 + ' and earn ' + b + '% simple interest each year. How many dollars of interest do you earn in two years?',
         2 * g,
         'Find one year of interest and double it.',
         '$' + g + ' each year for two years.',
       )
     case 'graph':
-      return q('Read a graph', 'How many votes for blue?', c, 'Each block is one vote.', c + ' blocks are blue.', 'chart', [
+      return q(
+        'Read a graph',
+        'How many votes did blue get?',
         c,
-        a,
-        b,
-      ])
+        'Each block is one vote.',
+        c + ' blocks are blue.',
+        'chart',
+        [c, a, b],
+        [],
+        undefined,
+        undefined,
+        { labels: ['Blue', 'Orange', 'Green'] },
+      )
     case 'range':
       return q(
         'Range',
-        'Find the range of ' + [a, c, c + b].join(', ') + '.',
+        'What is the range of ' + [a, c, c + b].join(', ') + '?',
         c + b - a,
         'Subtract the smallest from the largest.',
         c + b + ' minus ' + a + '.',
@@ -824,7 +872,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'chance':
       return q(
         'Probability',
-        'Spin once. What is the probability of landing on blue?',
+        'You spin the spinner once. What is the probability of landing on blue?',
         frac(num, den),
         'Count blue sectors over all equal sectors.',
         num + ' blue out of ' + den + '.',
@@ -846,7 +894,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'sequence':
       return q(
         'Growing patterns',
-        seq.join(', ') + ', ?',
+        'What number comes next? ' + seq.join(', ') + ', ?',
         a + 4 * b,
         'Find the difference between neighbors.',
         'Add ' + b + ' every time.',
@@ -854,7 +902,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'grow':
       return q(
         'Doubling',
-        a + ', ' + 2 * a + ', ' + 4 * a + ', ?',
+        'What number comes next? ' + a + ', ' + 2 * a + ', ' + 4 * a + ', ?',
         8 * a,
         'Multiply by the same number each time.',
         'Double ' + 4 * a + '.',
@@ -862,7 +910,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'function':
       return q(
         'Function machine',
-        'Multiply the input by ' + a + ' and add ' + b + '. What comes out for ' + c + '?',
+        'A machine multiplies by ' + a + ' and then adds ' + b + '. You put in ' + c + '. What number comes out?',
         a * c + b,
         'Follow the two steps in order.',
         a * c + ' plus ' + b + '.',
@@ -870,7 +918,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'loop':
       return q(
         'Coding loops',
-        'Start at ' + b + '. Repeat ' + a + ' times. Move forward ' + c + ' each time. Where do you finish?',
+        'A robot starts at ' + b + ' on a number line. It moves forward ' + c + ' steps, ' + a + ' times. What number does it stop on?',
         b + a * c,
         'Multiply steps by repeats. Then add the start.',
         a * c + ' steps after ' + b + '.',
@@ -901,7 +949,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'equation':
       return q(
         'Solve for x',
-        a + ' × x + ' + b + ' = ' + (a * c + b) + '. Find x.',
+        a + ' × x + ' + b + ' = ' + (a * c + b) + '. What is x?',
         c,
         'Undo addition before multiplication.',
         'Subtract ' + b + ' then divide by ' + a + '.',
@@ -912,7 +960,7 @@ export function generate(id: string, seed: number, story = false): Question {
         a + ' − ' + c + ' = ?',
         a - c,
         'Move left past zero.',
-        c - a + ' steps below zero.',
+        amount(c - a, 'step') + ' below zero.',
         'line',
         [a, -c],
         [c - a, a + c, 0],
@@ -920,7 +968,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'bracket':
       return q(
         'Grouped expressions',
-        a + ' × (x + ' + b + ') = ' + a * (c + b) + '. Find x.',
+        a + ' × (x + ' + b + ') = ' + a * (c + b) + '. What is x?',
         c,
         'Divide both sides first.',
         'Divide by ' + a + ' and subtract ' + b + '.',
@@ -928,13 +976,16 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'odd':
       return q(
         'Odd one out',
-        'Which number cannot be paired up exactly?',
+        'Which number is odd?',
         2 * d + 1,
-        'Check the last digit.',
+        'Make groups of two. An odd number leaves one out.',
         'Odd numbers leave one unpaired.',
         undefined,
         [],
         [2 * c, 2 * a, 2 * b],
+        undefined,
+        undefined,
+        { choose: true },
       )
     case 'pairs':
       return q(
@@ -942,12 +993,12 @@ export function generate(id: string, seed: number, story = false): Question {
         a + ' friends each shake hands with every other friend once. How many handshakes?',
         (a * (a - 1)) / 2,
         'Count pairs without counting anyone twice.',
-        a + ' times ' + (a - 1) + ' counts each pair twice. Halve it.',
+        a + ' × ' + (a - 1) + ' counts each pair twice. Halve it.',
       )
     case 'outfits':
       return q(
         'Combinations',
-        a + ' hats, ' + b + ' coats and two shoe styles. How many outfits with one of each?',
+        'You have ' + a + ' hats, ' + b + (b === 1 ? ' coat' : ' coats') + ' and 2 pairs of shoes. An outfit is one of each. How many different outfits can you make?',
         2 * g,
         'For every hat try every coat and both shoe styles.',
         a + ' times ' + b + ' times 2.',
@@ -955,18 +1006,21 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'prime':
       return q(
         'Prime numbers',
-        'Which number has exactly two positive factors?',
+        'Which number is prime?',
         [7, 11, 13, 17][b - 1],
-        'Try dividing by small whole numbers.',
+        'A prime number can be divided evenly only by 1 and itself.',
         'Only 1 and the number itself divide it exactly.',
         undefined,
         [],
         [2 * c, 3 * a, 5 * d],
+        undefined,
+        undefined,
+        { choose: true },
       )
     case 'paths':
       return q(
         'Working backwards',
-        'Double a number and add ' + b + '. The result is ' + (2 * c + b) + '. What was the number?',
+        'I think of a number. I double it and add ' + b + '. I get ' + (2 * c + b) + '. What was my number?',
         c,
         'Reverse the last step first.',
         'Subtract ' + b + ' then halve.',
@@ -974,7 +1028,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'story':
       return q(
         'Join a story',
-        friend + ' picked ' + a + ' ' + item + ' and found ' + b + ' more. How many altogether?',
+        friend + ' picked ' + a + ' ' + item + ' and found ' + b + ' more. How many ' + item + ' in all?',
         sum,
         'Join the two parts.',
         a + ' plus ' + b + '.',
@@ -984,7 +1038,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'start':
       return q(
         'Missing start',
-        friend + ' gave away ' + b + ' ' + item + '. Now there are ' + c + '. How many at first?',
+        friend + ' gave away ' + b + ' ' + (b === 1 ? item.slice(0, -1) : item) + ' and has ' + c + ' left. How many ' + item + ' did ' + friend + ' have at first?',
         c + b,
         'Put the ones given away back.',
         c + ' plus ' + b + '.',
@@ -992,7 +1046,7 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'extra':
       return q(
         'Useful information',
-        friend + ' has ' + a + ' bags of ' + c + ' ' + item + ' and wears ' + b + ' badges. How many ' + item + '?',
+        friend + ' has ' + a + ' bags of ' + c + ' ' + item + ' each. ' + friend + ' also wears ' + (b + 1) + ' badges. How many ' + item + ' does ' + friend + ' have in all?',
         a * c,
         'Ignore what is not being counted.',
         'The badges do not affect the total.',
@@ -1000,17 +1054,21 @@ export function generate(id: string, seed: number, story = false): Question {
     case 'total':
       return q(
         'Comparison model',
-        'Bongo has ' + c + ' bananas. Ember has ' + b + ' more. How many together?',
+        'Bongo has ' + c + ' bananas. Ember has ' + b + ' more than Bongo. How many bananas do they have together?',
         2 * c + b,
         'Find Ember’s amount first. Then combine both bars.',
         c + ' plus ' + (c + b) + '.',
         'bars',
         [c, c + b],
+        [],
+        undefined,
+        undefined,
+        { labels: ['Bongo', 'Ember'] },
       )
     case 'two':
       return q(
         'Two steps',
-        'Buy ' + a + ' packs of ' + c + ' stickers and give away ' + b + '. How many remain?',
+        'You buy ' + a + ' packs with ' + c + ' stickers in each pack. You give away ' + b + '. How many stickers do you have left?',
         a * c - b,
         'Multiply first. Then subtract.',
         a * c + ' minus ' + b + '.',
@@ -1066,15 +1124,15 @@ export function transfer(id: string, seed: number) {
         a + ' × ' + (+answer + 1),
       ])
     case 'blocks':
-      return plain('Which matches ' + answer + '?', answer[0] + ' tens and ' + answer[1] + ' ones', [
-        answer[0] + ' tens and ' + answer[1] + ' ones',
-        answer[0] + ' ones',
-        answer[1] + ' hundreds',
+      return plain('What is ' + answer + ' made of?', amount(answer[0], 'ten') + ' and ' + amount(answer[1], 'one'), [
+        amount(answer[0], 'ten') + ' and ' + amount(answer[1], 'one'),
+        amount(answer[0], 'one'),
+        amount(answer[1], 'hundred'),
       ])
     case 'half':
       return plain('Which time is half past ' + a + '?', answer, [a + ':15', a + ':45', answer])
     case 'parts':
-      return plain('A pizza has ' + a + ' equal pieces. You ate ' + answer + '. Which fraction did you eat?', answer + '/' + a, [
+      return plain('A pizza has ' + a + ' equal slices. You ate ' + answer + '. What fraction of the pizza did you eat?', answer + '/' + a, [
         a + '/' + answer,
         answer + '/' + a,
         answer + '/' + (a + 1),
@@ -1090,6 +1148,8 @@ export function transfer(id: string, seed: number) {
       )
     }
   }
+  // A yes or no question, or one that only makes sense next to its choices, stays as it is.
+  if (original.choose || original.answer === 'Yes' || original.answer === 'No' || ['match', 'shape'].includes(id)) return original
   // Check a proposed answer. Hide the original choices and keep any required diagram.
   const wrong = original.choices.filter((x) => x !== answer)
   const proposed = seed % 2 ? answer : wrong[seed % wrong.length]
@@ -1098,7 +1158,7 @@ export function transfer(id: string, seed: number) {
     text: original.text + ' Bongo says “' + proposed + '”. Is Bongo right?',
     choices: ['Yes', 'No'],
     answer: proposed === answer ? 'Yes' : 'No',
-    explain: original.explain + ' The correct result is ' + answer + '.',
+    explain: original.explain.replace(/[^.!?]$/, '$&.') + ' The answer is ' + answer + '.',
     trap: undefined,
   }
 }

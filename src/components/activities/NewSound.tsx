@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GPC_BY_ID, groupOf } from '../../content/gpcs'
 import { decodableWords } from '../../content/words'
 import { say, speakLetterName, speakSound, speakWord } from '../../speech/phonics'
-import { pause, stopSpeaking } from '../../speech/tts'
+import { currentGeneration, pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
 import { graphemeLabel } from '../ui'
 import { cue } from '../cast'
 import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
-import { pickSoundDistractors } from './common'
+import { pickSoundDistractors, soundsAlike } from './common'
 import type { ActivityProps } from './common'
 import { LetterTrace } from './LetterTrace'
 import { traceTexts } from '../../content/graphemes'
+import { useProgress } from '../../store/progressStore'
+import { firstTime, lessonForSound } from '../../tutor/lessons'
+import { ReadingLesson } from '../../tutor/ReadingLesson'
 
 interface Props extends ActivityProps {
   gpcId: string
@@ -30,6 +33,13 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   const [stage, setStage] = useState<Stage>('intro')
   const [traceIndex, setTraceIndex] = useState(0)
   const [findRound, setFindRound] = useState(0)
+  // A few sounds come with a rule (magic e, -ed): a short lesson first.
+  const topic = lessonForSound(gpcId)
+  const [teaching, teach] = useState(() => {
+    const p = useProgress.getState().progress
+    return !!topic && !!p && firstTime(p, topic)
+  })
+  const met = useRef(false)
   const single = gpc.grapheme.length === 1
   const label = graphemeLabel(gpc.id, gpc.grapheme)
   const texts = traceTexts(gpc)
@@ -37,28 +47,33 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
 
   const introduceSpeech = async () => {
     stopSpeaking()
-    if (single) {
-      await say('This is the letter', { pauseAfter: 100 })
-      await speakLetterName(gpc.grapheme)
-      await pause(250)
-      await say('It says', { pauseAfter: 100 })
-    } else if (isSplit) {
-      await say(`This is ${gpc.id[0]}, with a magic e at the end. Together they say`, { pauseAfter: 100 })
-    } else {
-      await say('These letters together say', { pauseAfter: 100 })
+    const steps = [
+      ...(single
+        ? [() => say('This is the letter', { pauseAfter: 100 }), () => speakLetterName(gpc.grapheme), () => pause(250), () => say('It says', { pauseAfter: 100 })]
+        : isSplit
+          ? [() => say(`This is ${gpc.id[0]}, with a magic e at the end. Together they say`, { pauseAfter: 100 })]
+          : [() => say('These letters together say', { pauseAfter: 100 })]),
+      () => speakSound(gpcId, { pauseAfter: 400 }),
+      () => speakSound(gpcId, { pauseAfter: 400 }),
+      () => say(`like ${gpc.keyword}.`, { pauseAfter: 200 }),
+      () => speakWord(gpc.keyword),
+    ]
+    // Whatever interrupts this also ends it, so the rest is not heard over a lesson or the next step.
+    const turn = currentGeneration()
+    for (const step of steps) {
+      if (turn !== currentGeneration()) return
+      await step()
     }
-    await speakSound(gpcId, { pauseAfter: 400 })
-    await speakSound(gpcId, { pauseAfter: 400 })
-    await say(`like ${gpc.keyword}.`, { pauseAfter: 200 })
-    await speakWord(gpc.keyword)
   }
 
   useEffect(() => {
-    onIntroduced()
+    if (teaching) return
+    if (!met.current) onIntroduced()
+    met.current = true
     const t = setTimeout(introduceSpeech, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gpcId])
+  }, [gpcId, teaching])
 
   // ---- find rounds ----
   const findQuestion = useMemo(() => {
@@ -70,7 +85,9 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   const wordQuestion = useMemo(() => {
     const words = decodableWords([...knownGpcIds, gpcId], groupOf(gpcId)!.id >= 13)
     const withIt = words.filter((w) => w.gpcs.includes(gpcId))
-    const without = words.filter((w) => !w.gpcs.includes(gpcId) && !w.word.includes(gpc.grapheme))
+    const others = words.filter((w) => !w.gpcs.includes(gpcId) && !w.word.includes(gpc.grapheme))
+    // The question is heard, so a word with the same sound in another spelling ("cat" for jumped) would be right too.
+    const without = others.filter((w) => !w.gpcs.some((g) => soundsAlike(g, gpcId)))
     if (withIt.length < 1 || without.length < 2) return null
     const target = sample(withIt, 1)[0]
     const options = shuffleArr([target, ...sample(without, 2)]).map((w) => ({ id: w.word, label: <span className="font-letter text-4xl">{w.word}</span> }))
@@ -78,6 +95,14 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   }, [gpcId, knownGpcIds, gpc.grapheme])
 
   const group = groupOf(gpcId)
+
+  if (topic && teaching)
+    return (
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-6">
+        <Mascot text="Watch this!" mood="talking" compact />
+        <ReadingLesson topic={topic} done={() => teach(false)} />
+      </div>
+    )
 
   if (stage === 'intro') {
     return (
@@ -110,6 +135,11 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
           >
             🔊 Sound
           </button>
+          {topic && (
+            <button onClick={() => teach(true)} className="btn btn-secondary" aria-label="Show me">
+              ✨
+            </button>
+          )}
           <button
             onClick={() => {
               stopSpeaking()

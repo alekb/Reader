@@ -3,6 +3,7 @@ import { colorTierIds, defaultLook, defaultPartIds, PART_BY_ID } from '../conten
 import type { ActivityResult, Progress } from './types'
 import { GPCS, GPC_BY_ID } from '../content/gpcs'
 import { applyAnswer, newItem } from './scheduler'
+import { upgradeMath } from '../math/engine'
 
 export const DEFAULT_SETTINGS: Progress['settings'] = { sfx: true, voiceRate: 0.9, voice: 'male', changedAt: 0 }
 
@@ -126,6 +127,8 @@ export function migrateProgress(raw: unknown): Progress | null {
   const p = raw as Record<string, unknown>
   if (p.version === 2 && p.look && Array.isArray(p.unlockedParts)) {
     let cur = backfill(p as unknown as Progress)
+    const math = cur.math && upgradeMath(cur.math)
+    if (math !== cur.math) cur = { ...cur, math }
     // The default voice is male: children whose settings were never changed follow it.
     if (cur.settings.changedAt === 0 && cur.settings.voice !== DEFAULT_SETTINGS.voice) cur = { ...cur, settings: { ...cur.settings, voice: DEFAULT_SETTINGS.voice } }
     // Colour tiers already earned also unlock for buddies added since.

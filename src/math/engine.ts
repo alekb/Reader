@@ -1,4 +1,4 @@
-import { byGrade, gradeOf } from './course'
+import { byGrade, currentId, gradeOf } from './course'
 import { generate, skills, worlds, world, transfer } from './curriculum'
 const day = 86400000
 // Each ladder is assessed independently. Placement provides a starting suggestion,
@@ -47,6 +47,8 @@ export type MathData = {
   archive?: Record<string, string>
   events: Answer[]
   crystals: string[]
+  /** Topics whose short lesson was watched or skipped (see lessons.ts). */
+  learned?: string[]
   run: Run | null
   placement: Record<string, { id: string; at: number }>
   assessed: number
@@ -102,7 +104,43 @@ function evidence(m: MathData, id: string) {
     .sort((a, b) => a.at - b.at || a.key.localeCompare(b.key))
     .slice(-16)
 }
-export function mergeMath(x = initial, y = initial): MathData {
+const known = new Set(skills)
+/**
+ * Move work saved under a goal that was merged into another. A mission or starting point for a goal
+ * this version does not have (another device may be newer) is left out: it could not be shown.
+ * Returns the same object when there is nothing to change.
+ */
+export function upgradeMath(m: MathData): MathData {
+  const old = (id: string) => currentId(id) !== id
+  const missing = (id: string) => !known.has(currentId(id))
+  // A check has no goal of its own.
+  const lost = !!m.run?.focus && missing(m.run.focus)
+  if (
+    !m.events.some((e) => old(e.id)) &&
+    !Object.keys(m.archive ?? {}).some(old) &&
+    m.placement &&
+    !Object.values(m.placement).some((v) => old(v.id) || missing(v.id)) &&
+    !old(m.run?.focus ?? '') &&
+    !lost
+  )
+    return m
+  const archive: Record<string, string> = {}
+  for (const [id, rows] of Object.entries(m.archive ?? {})) archive[currentId(id)] = combine(archive[currentId(id)] ?? '', rows)
+  return {
+    ...m,
+    ...(m.archive ? { archive } : {}),
+    events: m.events.map((e) => (old(e.id) ? { ...e, id: currentId(e.id) } : e)),
+    placement: Object.fromEntries(
+      Object.entries(m.placement ?? {})
+        .filter(([, v]) => !missing(v.id))
+        .map(([name, v]) => [name, { ...v, id: currentId(v.id) }]),
+    ),
+    run: lost ? null : m.run && { ...m.run, focus: currentId(m.run.focus) },
+  }
+}
+export function mergeMath(a = initial, b = initial): MathData {
+  const x = upgradeMath(a),
+    y = upgradeMath(b)
   const events = [...new Map([...x.events, ...y.events].map((e) => [e.key, e])).values()].sort(
     (a, b) => a.at - b.at || a.key.localeCompare(b.key),
   )
@@ -113,6 +151,7 @@ export function mergeMath(x = initial, y = initial): MathData {
   return {
     ...compact(events, x.archive, y.archive),
     crystals: [...new Set([...x.crystals, ...y.crystals])],
+    ...(x.learned || y.learned ? { learned: [...new Set([...(x.learned ?? []), ...(y.learned ?? [])])] } : {}),
     run,
     placement,
     assessed: Math.max(x.assessed, y.assessed),
@@ -172,18 +211,25 @@ export function answers(m: MathData) {
 export function probe(list: string[], events: Answer[]) {
   let low = 0,
     high = list.length - 1
-  let i = Math.floor(list.length / 4)
+  // Open with something easy, then climb in big steps: a four-year-old should not meet Grade 4 first.
+  const easy = list.filter((id) => gradeOf(id) === 0).length + list.filter((id) => gradeOf(id) === 1).length / 2
+  let i = Math.floor(easy)
   let misses = 0
+  let grade = -1
   for (const e of events) {
     const index = list.indexOf(e.id)
     if (index < 0) continue
-    if (e.right && !e.help) low = Math.max(low, index + 1)
-    else {
+    if (e.right && !e.help) {
+      low = Math.max(low, index + 1)
+      grade = Math.max(grade, gradeOf(e.id))
+    } else {
       high = Math.min(high, index)
       misses++
     }
     i = Math.floor((low + high) / 2)
   }
+  // Half of a long list can be five grades up. Climb two at a time.
+  if (grade >= 0) i = Math.max(low, Math.min(i, list.filter((id) => gradeOf(id) <= grade + 2).length - 1))
   return list[low === 0 && misses >= 3 ? 0 : Math.min(high, i)]
 }
 export function starting(m: MathData, list: string[], name: string) {
@@ -261,8 +307,6 @@ export function next(m: MathData) {
         'array',
         'total',
         'story',
-        'area',
-        'perimeter',
         'change',
         'order',
         'skip',
@@ -325,6 +369,7 @@ export function correction(id: string) {
       borrow: 'Exchange one ten for ten ones before subtracting. Keep the top and bottom numbers in order.',
       product: 'Make equal rows. Adding the two numbers counts neither the rows nor their contents correctly.',
       inverse: 'Keep taking away equal groups. Count how many groups you made.',
+      perimeter: 'Perimeter goes all the way around the edge. Multiplying gives the space inside.',
       balance: 'The equal sign means both sides have the same value. Leave room for the known part.',
       unit: 'Cut two identical circles into different numbers of equal pieces. Compare one piece of each.',
     } as Record<string, string>

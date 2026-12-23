@@ -25,7 +25,7 @@ Every session takes 10–15 minutes and always has the same shape (predictabilit
 
 Rules the engine follows (from `docs/RESEARCH.md` §10):
 
-- **Teaching order** is the Letters and Sounds sequence (`s a t p` → `i n m d` → `g o c k` → `ck e u r` → `h b f ff l ll ss` → `j v w x` → `y z zz qu` → `ch sh th ng` → vowel digraphs → adjacent consonants → magic e → alternative spellings). 16 "islands", 66 grapheme–phoneme correspondences, 44 heart words, ~500 decodable words, ~100 decodable sentences. All content is in `src/content/`.
+- **Teaching order** is the Letters and Sounds sequence (`s a t p` → `i n m d` → `g o c k` → `ck e u r` → `h b f ff l ll ss` → `j v w x` → `y z zz qu` → `ch sh th ng` → vowel digraphs → adjacent consonants → magic e → alternative spellings → word endings). 17 "islands", 71 grapheme–phoneme correspondences, 46 heart words, ~550 decodable words, ~115 decodable sentences. A heart word waits until the sounds of its regular letters are taught. All content is in `src/content/`.
 - **Spaced repetition**: every sound and heart word sits in a Leitner box; correct and fast → next box (review in 1, 2, 4, 7, 14, 30 days); wrong → back a box, due now, and re-asked 3 items later in the same session.
 - **New material only when ready**: at most one new sound per session (two in the first two sessions), none if the review sweep is below 85% or the last session was below 70%, every 4th session is review-only.
 - **Error script**: wrong answer → the app models the right answer, says it with the child, then asks again ("your turn").
@@ -37,6 +37,8 @@ Rules the engine follows (from `docs/RESEARCH.md` §10):
   - **Tricks**: tapping the buddy on the home screen plays a trick; new tricks unlock as sounds become secure.
 - **Progress the child sees is growth, not a percentage**: Home shows "I can read" counts (words, sounds, heart words) that only go up, and the journey map: the islands as a winding path, the travelled stretch drawn solid, the buddy standing on the current island. There is deliberately no whole-game progress bar: it would barely move for months.
 - **Buddies that play along**: a stage above every lesson, math puzzle, practice card, library book and Sound Train ride shows the child's buddy and a friend (a different one on each island). They watch the child's finger, the buddy's mouth moves with the app's voice, right answers fly over to be caught, each win walks the buddy a step closer to a high-five, and after a miss the buddy points at the shown answer. Skill checks only get a neutral nod. In a book the story's subject joins them, and in Sound Train the carriages roll through the scene. Tapping either one gets a reaction. Activities announce events with `cue()` (`src/components/cast.ts`), `Stage.tsx` acts them out. With reduced motion switched on they stay still.
+- **Learn it first**: a new math topic opens with a short moving picture lesson, two to four steps of one or two short sentences each. The child taps through it or skips it, and ✨ **Show me** on any puzzle opens it again. Topics that explain themselves, and ones the child has already solved alone, go straight to the puzzle; skill checks never show a lesson. The words are in `src/math/lessons.ts` and the drawings in `src/math/LessonArt.tsx`. Reading has them too: before each kind of question in Sound Garden, Sound Train and Knowledge Galaxy, and before magic e, *-ing* and *-ed* in Letter Islands.
+- **Math questions stand on their own**: each is a whole sentence with its picture beside it (groups to compare sit on the answer buttons, shapes carry their measurements, fractions are stacked). Wrong choices are mistakes children really make, such as area for perimeter. A first check starts at Kindergarten or Grade 1 and climbs at most two grades at a time. `src/math/engine.test.ts` checks all of this for every goal.
 - **Kind streak**: one missed day a week is covered by a shield 🛡️, so a single sick day does not wipe out a long streak (or the 7- and 14-day rewards). Two missed days, or a second miss within the week, start a new streak.
 - **Daily reminder** (Android app): parents can turn on a notification at a time they pick (Parents → Settings → Daily reminder). It is per device and is skipped on days when every child on that device has already reached the daily goal. Reminders are scheduled two weeks ahead and refreshed whenever the app is opened.
 
@@ -140,7 +142,7 @@ To regenerate (after changing content, or to try another voice):
 # .env: GOOGLE_TTS_API_KEY=...   (Cloud Text-to-Speech API enabled on your Google Cloud project)
 npm run audio                 # only generates clips that are missing
 npm run audio -- --force      # regenerate everything
-npm run audio -- --only sounds --analyze   # regenerate the 66 sounds and print a frame-by-frame picture of each
+npm run audio -- --only sounds --analyze   # regenerate the 71 sounds and print a frame-by-frame picture of each
 TTS_VOICE=en-US-Neural2-C npm run audio -- --force   # a different voice
 npm run audio:male            # the male set, into public/audio/male/
 TTS_VOICE_MALE=en-US-Neural2-D npm run audio:male -- --force   # a different male voice
@@ -150,7 +152,7 @@ TTS_VOICE_MALE=en-US-Neural2-D npm run audio:male -- --force   # a different mal
 
 **Without a local setup:** add `GOOGLE_TTS_API_KEY` as a repository secret, then Actions → **Generate voice clips** → Run workflow (pick the branch and the voice). It commits the new clips to that branch, including a partial set if some clips failed. Commits from the workflow don't start the APK build, so run "Android APK and web build" afterwards (or push any commit).
 
-The consonant cutting was tuned on the female voice. After generating a male set, listen to the 66 sounds (`npm run audio:male -- --only sounds --analyze --force` prints a picture of each) before shipping. Each voice set adds about 12 MB to the app.
+The consonant cutting was tuned on the female voice. After generating a male set, listen to the 71 sounds (`npm run audio:male -- --only sounds --analyze --force` prints a picture of each) before shipping. Each voice set adds about 12 MB to the app.
 
 The whole curriculum is about 15,000 characters, well inside Google's free monthly tier.
 
@@ -222,4 +224,4 @@ docs/RESEARCH.md  the evidence review and the spec the engine implements
 
 - Dynamic mascot lines (ones that include the child's name) use the device's TTS voice; everything else is bundled studio audio. Devices don't report a voice's gender, so the device fallback goes by well-known voice names; on a device with no male English voice, Male falls back to whatever voice it has.
 - The app checks answers by tapping, so a parent sitting alongside should listen for the child saying sounds and words out loud.
-- Group 13 (adjacent consonants) and groups 14–16 (magic e and alternative spellings) are included; a Phase 5 "alternative pronunciations" stage (e.g. `ow` in snow vs cow) is a natural next addition.
+- Group 13 (adjacent consonants) and groups 14–17 (magic e, alternative spellings and word endings) are included; a Phase 5 "alternative pronunciations" stage (e.g. `ow` in snow vs cow) is a natural next addition.

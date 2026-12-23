@@ -10,6 +10,9 @@ import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
 import type { ActivityProps } from './common'
 
+/** Pictures that could both fit one sentence never stand side by side. */
+const CLOSE = [['🎤', '🎵'], ['🎣', '🐟'], ['⛵', '🚢'], ['🐶', '🦆']]
+
 interface Props extends ActivityProps {
   sentences: Sentence[]
 }
@@ -74,7 +77,7 @@ export function Sentences({ sentences, onResult, onDone }: Props) {
 
   const check = useMemo(() => {
     if (!sentence) return null
-    const others = sample(SENTENCES.filter((s) => s.emoji !== sentence.emoji), 2)
+    const others = sample(SENTENCES.filter((s) => s.emoji !== sentence.emoji && !CLOSE.some((pair) => pair.includes(s.emoji) && pair.includes(sentence.emoji))), 2)
     return shuffleArr([sentence, ...others]).map((s) => ({ id: s.emoji, label: <span className="text-6xl">{s.emoji}</span> }))
   }, [sentence])
 

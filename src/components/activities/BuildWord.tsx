@@ -34,11 +34,11 @@ export function BuildWord({ words, knownGpcIds, onResult, onDone }: Props) {
 
   const tiles: Tile[] = useMemo(() => {
     if (!word) return []
-    // Spare tiles never sound like a sound in the word, or like each other.
+    // Spare tiles never sound or look like one in the word, or like each other.
     const distractors: string[] = []
     for (const id of shuffleArr(knownGpcIds)) {
       if (distractors.length >= 2) break
-      if (GPC_BY_ID[id].grapheme.length <= 2 && [...word.gpcs, ...distractors].every((g) => !soundsAlike(g, id))) distractors.push(id)
+      if (GPC_BY_ID[id].grapheme.length <= 2 && [...word.gpcs, ...distractors].every((g) => !soundsAlike(g, id) && GPC_BY_ID[g].grapheme !== GPC_BY_ID[id].grapheme)) distractors.push(id)
     }
     return shuffleArr([...word.gpcs, ...distractors]).map((gpcId, key) => ({ key, gpcId }))
   }, [word, knownGpcIds, attempt])

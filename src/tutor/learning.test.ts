@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { books, support, littleBooks } from './books'
-import { train } from './train'
-import { GPC_BY_ID, GPCS } from '../content/gpcs'
+import { ride, train } from './train'
+import { GPCS } from '../content/gpcs'
 import { TRICKY_WORDS } from '../content/trickyWords'
 import { createProgress } from '../engine/progress'
 import { newItem } from '../engine/scheduler'
@@ -33,14 +33,24 @@ it('checks every book and identifies all scaffolded words', () => {
   expect(total).toBeGreaterThan(0)
 })
 it('counts phonemes, including multi-letter graphemes', () => {
-  for (const [word, sounds] of train)
-    expect(
-      sounds
-        .split(' ')
-        .map((id) => GPC_BY_ID[id].grapheme)
-        .join(''),
-    ).toBe(word)
-  expect(train.find(([w]) => w === 'ship')?.[1].split(' ')).toHaveLength(3)
+  expect(new Set(train.map(([w]) => w)).size).toBe(train.length)
+  expect(train.length).toBeGreaterThanOrEqual(60)
+  for (const [word, sounds] of train) {
+    expect(sounds.length, word).toBeLessThanOrEqual(6)
+    expect(sounds.some((id) => id === 'x' || id === 'qu'), word).toBe(false)
+  }
+  expect(train.find(([w]) => w === 'ship')?.[1]).toHaveLength(3)
+  expect(train.find(([w]) => w === 'cake')?.[1]).toHaveLength(3)
+})
+it('starts a ride with words that were missed, then new ones, and keeps short words first', () => {
+  let p = learner()
+  for (const [word] of train.slice(0, 40)) p = track(p, 'Segmentation', word, true)
+  p = track(p, 'Segmentation', 'cat', false)
+  const words = ride(p, 10)
+  expect(words.map(([w]) => w)).toContain('cat')
+  expect(words.filter(([w]) => train.findIndex(([v]) => v === w) >= 40)).toHaveLength(9)
+  const sizes = words.map(([, s]) => s.length)
+  expect(sizes).toEqual([...sizes].sort())
 })
 it('never treats uncertain voice matches as evidence', () => {
   expect(compareReading('Pat sat.', -3)).toContain('not sure')

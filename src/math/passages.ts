@@ -13,8 +13,8 @@ export const texts: [string, string, string, string, string, string, string, str
   ],
   [
     'Wet paws',
-    'Pip is a pup. Pip has four wet paws. He puts one paw on the mat. Mum gets a mop.',
-    'Why does Mum get a mop?',
+    'Pip is a pup. Pip has four wet paws. He puts one paw on the mat. Mom gets a mop.',
+    'Why does Mom get a mop?',
     'Pip is getting the floor wet',
     'Pip is hungry',
     'Wet paws can leave wet marks.',

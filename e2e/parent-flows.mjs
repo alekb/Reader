@@ -7,6 +7,8 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 const fail = (m) => { console.error('FAIL:', m); errors.push(m) }
 const solveGate = async () => {
+  // The welcome screen has big text too: wait for the gate itself.
+  await page.waitForSelector('#parent-answer')
   const q = await page.locator('.text-5xl').innerText()
   const [a, b] = q.match(/\d+/g).map(Number)
   await page.fill('#parent-answer', String(a * b))

@@ -34,6 +34,7 @@ export const CONFUSABLE: Record<string, string[]> = {
   oo_long: ['oo_short', 'ow'], oo_short: ['oo_long', 'or'], ar: ['or', 'ur'], or: ['ar', 'ur'], ur: ['ar', 'er'], ow: ['ou', 'oa'], oi: ['oy', 'ow'],
   ear: ['air', 'ee'], air: ['ear', 'ai'], ure: ['ur', 'air'], er: ['ur', 'ir'], ay: ['ai', 'ey'], ou: ['ow', 'oo_long'], ie: ['igh', 'ee'], ea: ['ee', 'ai'],
   oy: ['oi', 'ow'], ir: ['ur', 'er'], ue: ['ew', 'oo_long'], aw: ['or', 'ow'], wh: ['w', 'th'], ph: ['f', 'p'], ew: ['ue', 'oo_long'],
+  ing: ['ng', 'est'], ed_t: ['er', 'est'], ed_d: ['er', 'ing'], ed_id: ['er', 'est'], est: ['ing', 'er'],
 }
 
 /**
@@ -42,8 +43,10 @@ export const CONFUSABLE: Record<string, string[]> = {
  */
 const SOUND_ALIKE: string[][] = [
   ['m', 'n', 'ng'],
+  ['ng', 'ing'],
   ['p', 'b'],
-  ['t', 'd'],
+  ['t', 'd', 'ed_t', 'ed_d'],
+  ['d', 'ed_d', 'ed_id'],
   ['c', 'k', 'ck', 'g'],
   ['f', 'ff', 'ph', 'v'],
   ['f', 'ff', 'ph', 'th'],

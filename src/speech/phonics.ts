@@ -46,13 +46,14 @@ function loadManifest(g: VoiceGender): Promise<AudioManifest> {
   manifests[g] = p
   return p
 }
-/** A bundled clip in the chosen voice. Words, letters and phrases missing from it use the device voice in the same gender. */
+const otherVoice = (): VoiceGender => (getVoiceGender() === 'male' ? 'female' : 'male')
+/** A bundled clip in the chosen voice. Words, letters and phrases missing from it use the device voice in the same gender, if there is one. */
 async function bundled(kind: keyof AudioManifest, key: string): Promise<string | null> {
   const url = (await loadManifest(getVoiceGender()))[kind][key]
   if (url) return url
   // Pure sounds are the one thing device TTS cannot say ("tuh" instead of "t"),
-  // so until the male set is generated they keep the female studio clip.
-  if (kind === 'sounds' && getVoiceGender() !== 'female') return (await loadManifest('female')).sounds[key] ?? null
+  // so one that only the other voice has recorded is heard in that voice.
+  if (kind === 'sounds') return (await loadManifest(otherVoice())).sounds[key] ?? null
   return null
 }
 
@@ -65,10 +66,18 @@ async function clipFor(key: string): Promise<string | null> {
 
 setPhraseResolver(async (text) => (await bundled('phrases', text)) ?? bundled('phrases', text.trim()))
 
-// All or nothing: a question with a word or number missing would mislead.
+// For a device with no voice of its own. A line that only the other voice has recorded is heard
+// in that voice. Otherwise word by word, all or nothing: a missing word or number would mislead.
 setWordResolver(async (text) => {
-  const clips = await Promise.all(spokenWords(text).map((w) => bundled('words', w)))
-  return clips.length && clips.every((c) => c !== null) ? clips : null
+  const words = spokenWords(text)
+  const sets = await Promise.all([getVoiceGender(), otherVoice()].map(loadManifest))
+  const whole = sets[1].phrases[text]
+  if (whole) return [whole]
+  for (const m of sets) {
+    const clips = words.map((w) => m.words[w])
+    if (clips.length && clips.every(Boolean)) return clips
+  }
+  return null
 })
 
 /** Say the pure sound of a GPC. */

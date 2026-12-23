@@ -16,5 +16,7 @@ node e2e/walkthrough.mjs http://localhost:4173 e2e/shots
 SEED=1 node e2e/walkthrough.mjs http://localhost:4173 e2e/shots-seeded
 node e2e/parent-flows.mjs http://localhost:4173
 node e2e/children.mjs http://localhost:4173
+node e2e/math.mjs http://localhost:4173
+node e2e/reading.mjs http://localhost:4173
 node e2e/paint.mjs
 node e2e/gallery.mjs
