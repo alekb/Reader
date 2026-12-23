@@ -296,15 +296,44 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
   }, [word])
   return (
     <>
-      <h2>Sound Train</h2>
+      <Stage
+        scene="train"
+        title="Sound Train"
+        count={i + (done ? 1 : 0) + ' / ' + deck.length}
+        total={deck.length}
+        reached={i + (done ? 1 : 0)}
+        turn={1}
+        text={done ? 'All aboard!' : attempts ? 'Count each sound with me!' : 'One car for each sound!'}
+        mood={done ? 'happy' : 'idle'}
+        compact
+        ground={
+          <div key={i} className={'train' + (done ? ' departing' : '')}>
+            <span>🚂</span>
+            {Array.from({ length: cars }, (_, n) => (
+              <span key={n}>
+                🚃{done && <em>{GPC_BY_ID[sounds[n]].grapheme}</em>}
+              </span>
+            ))}
+          </div>
+        }
+      />
       <p>Add one carriage for each sound you hear.</p>
-      <button className="tile" onClick={() => speakWord(word)}>
+      <button className="tile" onClick={() => {
+        cue('help')
+        void speakWord(word)
+      }}>
         🔊 Hear the word
       </button>
-      <p className="text-4xl">🚂{'🚃'.repeat(cars)}</p>
+      <p role="status">
+        {cars} {cars === 1 ? 'carriage' : 'carriages'}
+      </p>
       <div className="flex gap-2">
         {[-1, 1].map((d) => (
-          <button key={d} className="tile flex-1" disabled={done || cars + d < 0 || cars + d > 6} onClick={() => add(cars + d)}>
+          <button key={d} className="tile flex-1" disabled={done || cars + d < 0 || cars + d > 6} onClick={() => {
+            add(cars + d)
+            sfx.pop()
+            cue('give')
+          }}>
             {d > 0 ? '+ Add' : '− Remove'}
           </button>
         ))}
@@ -336,9 +365,11 @@ export function SoundTrain({ leave, daily }: { leave: () => void; daily?: boolea
             tries(attempts + 1)
             if (cars === sounds.length) {
               finish(true)
+              cue('right')
               sfx.correct()
             } else {
               add(0)
+              cue('wrong')
               void say('One car for each sound. Listen.')
               for (const id of sounds) void speakSound(id, { pauseAfter: 380 })
             }

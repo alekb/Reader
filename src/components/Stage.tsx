@@ -5,7 +5,7 @@ import { sfx } from '../speech/sfx'
 import { Character, type Mood } from './Character'
 import { ACTS, friendOf, lookAt, lookAtElement, onCue, type Act } from './cast'
 
-export type Scene = 'safari' | 'bridge' | 'rescue' | 'castle' | 'cave' | 'math'
+export type Scene = 'safari' | 'bridge' | 'rescue' | 'castle' | 'cave' | 'math' | 'story' | 'train'
 
 export interface Line {
   text: string
@@ -34,6 +34,10 @@ interface Props extends Partial<Line> {
   turn: number
   /** Draws one quest step on the ground. */
   prop?: (index: number, lit: boolean) => ReactNode
+  /** Fills the ground instead of the quest steps. */
+  ground?: ReactNode
+  /** Who or what the story is about, standing between the friends. */
+  guest?: string
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -65,7 +69,7 @@ function toss(from: Element, to: Element) {
  * what happens. The buddy catches right answers, walks a step along the quest
  * for each win, and high-fives the friend waiting at the end.
  */
-export function Stage({ title, count, scene, total, reached, turn, prop, text = '', mood = 'idle', compact = false }: Props) {
+export function Stage({ title, count, scene, total, reached, turn, prop, ground, guest, text = '', mood = 'idle', compact = false }: Props) {
   const p = useProgress((s) => s.progress)!
   const friend = friendOf(p.character, turn)
   const buddy = useRef<HTMLButtonElement>(null)
@@ -169,7 +173,7 @@ export function Stage({ title, count, scene, total, reached, turn, prop, text = 
         </div>
       )}
       <div className="stage-ground" aria-hidden="true">
-        {total <= 12 && prop ? (
+        {ground ?? (total <= 12 && prop ? (
           Array.from({ length: total }, (_, i) => (
             <i key={i} className={i < reached ? 'lit' : ''}>
               {prop(i, i < reached)}
@@ -177,8 +181,13 @@ export function Stage({ title, count, scene, total, reached, turn, prop, text = 
           ))
         ) : (
           <b style={{ width: goal * 100 + '%' }} />
-        )}
+        ))}
       </div>
+      {guest && (
+        <div className="stage-guest" aria-hidden="true">
+          <span key={text + reached}>{guest}</span>
+        </div>
+      )}
       <button type="button" className="actor friend" onClick={() => { sfx.pop(); play('wave', 'giggle'); cheerOn('😄') }} aria-label={`Say hi to ${friend.name}`}>
         <Character base={friend.base} mood="idle" size={150} act={friendAct} facing={-0.45} />
         {shout.id > 0 && (

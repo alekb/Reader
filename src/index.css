@@ -283,6 +283,15 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 .scene-rescue { --sky:#ffd0a6; --haze:#fff2c4; --ground:#36c5d6; --deep:#1580b4; }
 .scene-castle { --sky:#c5b6ff; --haze:#ffe3f1; --ground:#a9cf73; --deep:#5f9455; }
 .scene-cave { --sky:#4b3f9e; --haze:#8f7fe6; --ground:#5d4ab0; --deep:#352a78; }
+.scene-story { --sky:#ffc9de; --haze:#fff3dc; --ground:#9ddb8a; --deep:#4fa36b; }
+.scene-train { --sky:#9fdcff; --haze:#fdf3d0; --ground:#8ccf6b; --deep:#7a6a58; --floor: 40px; }
+.scene-train .stage-ground { height: 40px; background: linear-gradient(transparent 80%, #4b3b34 81% 88%, #a98d72 89%); border-radius: 0; }
+.train { display: flex; align-items: flex-end; height: 100%; transition: translate 1.6s ease-in .5s; }
+.train.departing { translate: -115% 0; }
+.train span { position: relative; width: 44px; font-size: 34px; line-height: 40px; text-align: center; animation: prize-in .4s ease-out; }
+.train em { position: absolute; inset: 8px 5px auto; border-radius: 6px; background: #fffef2; color: #1e1b4b; font: 800 15px/18px var(--font-letter); }
+.stage-guest { position: absolute; z-index: 3; right: 25%; bottom: 30px; font-size: clamp(34px, 6vh, 48px); line-height: 1; pointer-events: none; filter: drop-shadow(0 4px 3px #2219); }
+.stage-guest span { display: block; animation: hop .75s ease-out; transform-origin: bottom; }
 .scene-math { --sky:#8feaf0; --haze:#e4f4ff; --ground:#8fb4f5; --deep:#4a63c4; }
 .stage-top { position: absolute; z-index: 3; inset: 8px 14px auto; display: flex; justify-content: space-between; font-size: 14px; }
 .scene-cave .stage-top { color: white; }
@@ -291,12 +300,13 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
   padding: 5px 16px; border-radius: 18px; background: white; box-shadow: 0 3px #2d206926; text-align: center;
   font-size: 17px; font-weight: 800; line-height: 1.2; animation: pop .35s ease-out;
 }
+.stage-compact .stage-line { top: 28px; right: 10px; margin-right: 0; padding: 4px 12px; font-size: 15px; }
 .stage-ground { position: absolute; inset: auto 12px 6px; height: 26px; display: flex; align-items: center; border-radius: 13px; background: #ffffff4d; overflow: hidden; }
 .stage-ground i { flex: 1; min-width: 0; text-align: center; font-style: normal; font-size: 18px; line-height: 1; opacity: .6; }
 .stage-ground i.lit { opacity: 1; animation: pop .4s ease-out; }
 .scene-cave .stage-ground i:not(.lit) { filter: brightness(.45); }
 .stage-ground b { height: 100%; border-radius: 13px; background: linear-gradient(90deg,#ffe98a,#ffbe3b); transition: width .7s; }
-.actor { position: absolute; z-index: 1; bottom: 26px; aspect-ratio: 1; touch-action: manipulation; }
+.actor { position: absolute; z-index: 1; bottom: var(--floor, 26px); aspect-ratio: 1; touch-action: manipulation; }
 .actor .buddy { width: 100% !important; display: block; }
 .actor .buddy::before { background: #22195855; box-shadow: none; filter: blur(3px); inset: 85% 20% 5%; }
 .hero { z-index: 2; height: 76%; left: calc(1% + var(--at) * 23%); transition: left .72s ease-in-out; }

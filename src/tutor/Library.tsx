@@ -8,6 +8,8 @@ import { books, littleBooks, soundsFor, support, type Book } from './books'
 import { Voice } from './Voice'
 import { empty } from './learning'
 import { sfx } from '../speech/sfx'
+import { Stage } from '../components/Stage'
+import { cue } from '../components/cast'
 import { shuffle } from '../engine/lessonBuilder'
 
 export function Library({ leave }: { leave: () => void }) {
@@ -103,17 +105,20 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
   }, [line, mode])
   function hear(text: string) {
     listen(true)
+    cue('help')
     stopSpeaking()
     void say(text)
   }
-  function answer(choice: string) {
+  function answer(choice: string, from: Element) {
     const right = check ? b.pages[0] : b.answer
     if (!feedback)
       study(check ? 'Sequencing' : listened ? 'listening' : 'Comprehension', title, choice === right, questionHelp + help + (shared ? 1 : 0))
     if (choice !== right) {
+      cue('wrong')
       setFeedback('Look back at the story. Try again.')
       return
     }
+    cue('right', from)
     assist(0)
     setFeedback('')
     if (!check) {
@@ -134,6 +139,32 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
       <h2>
         {b.icon} {b.title}
       </h2>
+      <Stage
+        scene="story"
+        title={done ? 'The end' : line ? 'Story time' : 'Story quiz'}
+        count={line && !done ? page + 1 + ' / ' + b.pages.length : ''}
+        // Every page is a step, then the two questions.
+        total={b.pages.length + 2}
+        reached={done ? b.pages.length + 2 : line ? page : b.pages.length + check}
+        turn={b.title.length}
+        guest={b.icon}
+        prop={(_, lit) => (lit ? '📖' : '📄')}
+        text={
+          done
+            ? 'What a story!'
+            : !line
+              ? feedback
+                ? 'Let’s look back together.'
+                : 'What do you remember?'
+              : mode === 'Echo'
+                ? 'Listen, then say it with me!'
+                : mode === 'Independent'
+                  ? 'Read it to me!'
+                  : 'Let’s read together!'
+        }
+        mood={done ? 'happy' : 'idle'}
+        compact
+      />
       {done ? (
         <>
           <h2>📚 On your shelf!</h2>
@@ -191,7 +222,6 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
                 : 'Tap a word for help. Read with a grown-up.'}
           </small>
           <div key={page} className="book-page">
-            <div className="text-7xl">{b.icon}</div>
             {line.split(' ').map((word, i) => {
               const w = word.toLowerCase().replace(/[^a-z]/g, '')
               return (
@@ -200,6 +230,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
                   key={i}
                   onClick={() => {
                     stopSpeaking()
+                    cue('help')
                     setHelp((h) => h + 1)
                     const entry = soundsFor(w)
                     if (entry) for (const id of entry) void speakSound(id)
@@ -249,7 +280,7 @@ function Reader({ book: b, back }: { book: Book; back: () => void }) {
           </button>
           {orders[check].map((c) => (
             <div className="flex gap-2" key={c}>
-              <button className="tile flex-1 text-xl" onClick={() => answer(c)}>
+              <button className="tile flex-1 text-xl" onClick={(e) => answer(c, e.currentTarget)}>
                 {c}
               </button>
               <button
