@@ -12,6 +12,8 @@ import { correction } from '../math/engine'
 import { lessonFor, lessons, type Topic } from '../math/lessons'
 import { STICKERS } from '../content/stickers'
 import { books, littleBooks } from '../tutor/books'
+import { advanced, ears, placement } from '../tutor/cards'
+import { lessons as readingLessons, pieces } from '../tutor/lessons'
 import { NUMBER_WORDS, readable, spokenWords } from './spoken'
 
 const SEEDS = 200
@@ -48,6 +50,18 @@ export function clipList(): { phrases: string[]; words: string[] } {
     for (const line of lessons[topic].lines) {
       phrases.add(readable(line))
       learn(line)
+    }
+  // Reading lessons and questions, cut around the pure sounds in them. The answers in Sound Garden are heard too.
+  const lines = Object.values(readingLessons).flatMap((l) => l.lines)
+  for (const c of [...ears, ...advanced, ...placement]) {
+    if (c.skill !== 'oral') lines.push(c.prompt)
+    lines.push(c.why)
+    if (c.audio) learn(c.choices.join(' '))
+  }
+  for (const { text } of lines.flatMap(pieces))
+    if (text) {
+      phrases.add(text)
+      learn(text)
     }
   for (const b of [...books, ...littleBooks]) learn([...b.pages, b.question, b.answer, b.other].join(' '))
   // Named when tapped, so each needs a clip of its own ("ice cream").

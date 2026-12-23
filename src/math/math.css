@@ -435,6 +435,16 @@ div.group {
     min-height: 2.6em;
   }
 }
+.lesson .tile {
+  min-height: 48px;
+  padding: 10px;
+  font-weight: 800;
+}
+/* A pure sound inside a line. */
+.lesson-sound {
+  color: #4529a4;
+  font-size: 1.1em;
+}
 .lesson-dots {
   display: flex;
   justify-content: center;

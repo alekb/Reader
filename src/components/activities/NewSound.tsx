@@ -12,6 +12,9 @@ import { pickSoundDistractors, soundsAlike } from './common'
 import type { ActivityProps } from './common'
 import { LetterTrace } from './LetterTrace'
 import { traceTexts } from '../../content/graphemes'
+import { useProgress } from '../../store/progressStore'
+import { firstTime, lessonForSound } from '../../tutor/lessons'
+import { ReadingLesson } from '../../tutor/ReadingLesson'
 
 interface Props extends ActivityProps {
   gpcId: string
@@ -30,6 +33,12 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   const [stage, setStage] = useState<Stage>('intro')
   const [traceIndex, setTraceIndex] = useState(0)
   const [findRound, setFindRound] = useState(0)
+  // A few sounds come with a rule (magic e, -ed): a short lesson first.
+  const topic = lessonForSound(gpcId)
+  const [teaching, teach] = useState(() => {
+    const p = useProgress.getState().progress
+    return !!topic && !!p && firstTime(p, topic)
+  })
   const single = gpc.grapheme.length === 1
   const label = graphemeLabel(gpc.id, gpc.grapheme)
   const texts = traceTexts(gpc)
@@ -54,11 +63,12 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   }
 
   useEffect(() => {
+    if (teaching) return
     onIntroduced()
     const t = setTimeout(introduceSpeech, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gpcId])
+  }, [gpcId, teaching])
 
   // ---- find rounds ----
   const findQuestion = useMemo(() => {
@@ -80,6 +90,14 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   }, [gpcId, knownGpcIds, gpc.grapheme])
 
   const group = groupOf(gpcId)
+
+  if (topic && teaching)
+    return (
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-6">
+        <Mascot text="Watch this!" mood="talking" compact />
+        <ReadingLesson topic={topic} done={() => teach(false)} />
+      </div>
+    )
 
   if (stage === 'intro') {
     return (
@@ -112,6 +130,11 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
           >
             🔊 Sound
           </button>
+          {topic && (
+            <button onClick={() => teach(true)} className="btn btn-secondary" aria-label="Show me">
+              ✨
+            </button>
+          )}
           <button
             onClick={() => {
               stopSpeaking()

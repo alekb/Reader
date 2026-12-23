@@ -88,6 +88,8 @@ interface ProgressState {
   updateMath: (change:(m:MathData)=>MathData)=>void
   study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
   tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
+  /** A short reading lesson was watched or skipped. */
+  lessonLearned: (topic: string) => void
   collectTreasure: (id: number) => boolean
   hatchEgg: () => string | null
   /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
@@ -327,6 +329,12 @@ export const useProgress = create<ProgressState>()(
         const now=Date.now()
         for(const id of placed)if(!p.gpcs[id])p=introduce(p,'gpc',id,now)
         set({progress:{...p,tutor:{...(p.tutor??empty),...patch,changed:now},updatedAt:now},dirty:get().dirty+1})
+      },
+      lessonLearned: (topic) => {
+        const p = get().progress
+        const tutor = p?.tutor ?? empty
+        if (!p || tutor.learned?.includes(topic)) return
+        set({ progress: { ...p, tutor: { ...tutor, learned: [...(tutor.learned ?? []), topic] }, updatedAt: Date.now() }, dirty: get().dirty + 1 })
       },
       collectTreasure: (id) => {
         const p = get().progress

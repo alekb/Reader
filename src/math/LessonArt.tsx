@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { Box, Emoji, L, M, T, type Spot } from '../components/scene'
+import { BLUE, ORANGE, GREEN, RED, INK, PALE, GREY } from '../components/sceneColors'
 import { units } from './course'
 import { spare, type Pictured, type Topic } from './lessons'
 import { SHAPES } from './shapes'
@@ -8,37 +10,6 @@ import { SHAPES } from './shapes'
  * scene: whatever changes between two scenes moves there by itself (math.css),
  * or just appears for children who have motion turned off.
  */
-const BLUE = '#255ae7',
-  ORANGE = '#f27b32',
-  GREEN = '#0d897a',
-  RED = '#d13a3a',
-  INK = '#272056',
-  PALE = '#cfe0ff',
-  GREY = '#d5d3e4'
-type Spot = { x?: number; y?: number; on?: boolean; size?: number; turn?: number; delay?: number }
-
-/** Anything that can move, turn, grow or hide. Its children are drawn around (0, 0). */
-function M({ x = 0, y = 0, on = true, size = 1, turn = 0, delay = 0, children }: Spot & { children: ReactNode }) {
-  return (
-    <g
-      className="scene-move"
-      style={{ transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${on ? size : 0})`, opacity: on ? 1 : 0, transitionDelay: delay + 's' }}
-    >
-      <g className="scene-pop" style={{ animationDelay: delay + 's' }}>
-        {children}
-      </g>
-    </g>
-  )
-}
-function T({ children, size = 20, fill = INK, ...spot }: Omit<Spot, 'size'> & { size?: number; fill?: string; children: ReactNode }) {
-  return (
-    <M {...spot}>
-      <text textAnchor="middle" dominantBaseline="central" fontSize={size} fontWeight="800" fill={fill}>
-        {children}
-      </text>
-    </M>
-  )
-}
 /** A fraction with a real bar. */
 function F({ a, b, size = 22, fill = INK, ...spot }: Omit<Spot, 'size'> & { a: number | string; b: number | string; size?: number; fill?: string }) {
   const wide = Math.max(String(a).length, String(b).length) * size * 0.62 + 4
@@ -64,41 +35,6 @@ function Dot({ fill = BLUE, r = 11, label, hollow, ...spot }: Spot & { fill?: st
     </M>
   )
 }
-function Box({ w, h, fill = BLUE, label, dark, stroke, ...spot }: Spot & { w: number; h: number; fill?: string; label?: ReactNode; dark?: boolean; stroke?: string }) {
-  return (
-    <M {...spot}>
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={Math.min(5, h / 6)} fill={fill} stroke={stroke ?? '#fff'} strokeWidth={stroke ? 2.5 : 1.5} strokeDasharray={stroke ? '5 4' : undefined} />
-      {label !== undefined && (
-        <text textAnchor="middle" dominantBaseline="central" fontSize={Math.min(20, h * 0.7)} fontWeight="800" fill={dark ? INK : '#fff'}>
-          {label}
-        </text>
-      )}
-    </M>
-  )
-}
-/** A line that draws itself. */
-function L({ d, on = true, stroke = INK, width = 3, delay = 0 }: { d: string; on?: boolean; stroke?: string; width?: number; delay?: number }) {
-  return (
-    <path
-      className="scene-trace"
-      d={d}
-      pathLength={1}
-      fill="none"
-      stroke={stroke}
-      strokeWidth={width}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ strokeDashoffset: on ? 0 : 1, opacity: on ? 1 : 0, transitionDelay: delay + 's' }}
-    />
-  )
-}
-const Emoji = ({ children, size = 34, ...spot }: Omit<Spot, 'size'> & { size?: number; children: string }) => (
-  <M {...spot}>
-    <text textAnchor="middle" dominantBaseline="central" fontSize={size}>
-      {children}
-    </text>
-  </M>
-)
 const each = (n: number, draw: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => draw(i))
 
 /** Work written on a board, a line for each scene. "a/b" is drawn as a fraction. */

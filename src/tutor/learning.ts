@@ -3,7 +3,7 @@ import { WORD_BY_TEXT } from '../content/words'
 import { GPC_BY_ID } from '../content/gpcs'
 
 export type Attempt = { key: string; skill: string; item: string; at: number; correct: boolean; hints: number; ms: number; error: string }
-export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number }
+export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[] }
 export const empty: Tutor = { events: [], books: [], awards: [] }
 export const labels: Record<string, string> = {
   gpc: 'Letter sounds',
@@ -67,6 +67,7 @@ export function mergeTutor(a?: Tutor, b?: Tutor): Tutor {
     events: [...new Map([...x.events, ...y.events].map((e) => [e.key, e])).values()].sort((u, v) => u.at - v.at).slice(-900),
     books: [...new Set([...x.books, ...y.books])],
     awards: [...new Set([...x.awards, ...y.awards])],
+    ...(x.learned || y.learned ? { learned: [...new Set([...(x.learned ?? []), ...(y.learned ?? [])])] } : {}),
   }
 }
 export function track(p: Progress, skill: string, item: string, correct: boolean, hints = 0, ms = 0, error = '', at = Date.now()): Progress {

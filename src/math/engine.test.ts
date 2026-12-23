@@ -139,7 +139,6 @@ describe('combined course', () => {
 })
 
 import male from '../../public/audio/male/manifest.json'
-import female from '../../public/audio/manifest.json'
 import { READS_ALONE } from './course'
 import { readable, spokenWords } from '../speech/spoken'
 import { merged } from './course'
@@ -284,15 +283,16 @@ describe('clear questions', () => {
     for (const id of ['place-digit1', 'place-value1']) each(id, (q) => expect(Number(q.text.match(/\d+/)![0])).toBeLessThan(100))
     expect(gradeOf('add-start5')).toBe(2)
   })
+  // In the voice the app starts with. A family that chose the other one hears this voice for anything it lacks.
   it('has a recording of every word a young child hears', () => {
     const missing = new Set<string>()
     for (const id of skills.filter((v) => gradeOf(v) < READS_ALONE))
       each(id, (q) => {
-        for (const w of spokenWords(q.text + ' ' + q.hint)) if (!(w in female.words) || !(w in male.words)) missing.add(w)
+        for (const w of spokenWords(q.text + ' ' + q.hint)) if (!(w in male.words)) missing.add(w)
       })
     for (const id of skills.filter((v) => gradeOf(v) < READS_ALONE))
       for (const line of lessons[lessonFor(id)].lines)
-        if (!(readable(line) in female.phrases) || !(readable(line) in male.phrases)) missing.add(line)
+        if (!(readable(line) in male.phrases)) missing.add(line)
     expect([...missing]).toEqual([])
   })
   it('does not give the answer away by its size', () => {

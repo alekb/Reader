@@ -26,6 +26,6 @@ describe('reading questions aloud', () => {
     const { phrases, words } = clipList()
     expect(phrases).toContain('How many beads?')
     expect(words).toEqual(expect.arrayContaining(['how', 'many', 'beads', 'plus', 'equals', 'seventeen']))
-    expect(phrases.length).toBeLessThan(700)
+    expect(phrases.length).toBeLessThan(900)
   })
 })

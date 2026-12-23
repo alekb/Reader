@@ -46,7 +46,7 @@ function loadManifest(g: VoiceGender): Promise<AudioManifest> {
   manifests[g] = p
   return p
 }
-/** A bundled clip in the chosen voice. Words, letters and phrases missing from it use the device voice in the same gender. */
+/** A bundled clip in the chosen voice. Words, letters and phrases missing from it use the device voice in the same gender, if there is one. */
 async function bundled(kind: keyof AudioManifest, key: string): Promise<string | null> {
   const url = (await loadManifest(getVoiceGender()))[kind][key]
   if (url) return url
@@ -65,10 +65,18 @@ async function clipFor(key: string): Promise<string | null> {
 
 setPhraseResolver(async (text) => (await bundled('phrases', text)) ?? bundled('phrases', text.trim()))
 
-// All or nothing: a question with a word or number missing would mislead.
+// For a device with no voice of its own. All or nothing: a question with a word or number
+// missing would mislead. What only the other voice has recorded is better in that voice than silent.
 setWordResolver(async (text) => {
-  const clips = await Promise.all(spokenWords(text).map((w) => bundled('words', w)))
-  return clips.length && clips.every((c) => c !== null) ? clips : null
+  const words = spokenWords(text)
+  const chosen = getVoiceGender()
+  for (const g of [chosen, chosen === 'male' ? 'female' : 'male'] as const) {
+    const m = await loadManifest(g)
+    if (g !== chosen && m.phrases[text]) return [m.phrases[text]]
+    const clips = words.map((w) => m.words[w])
+    if (clips.length && clips.every(Boolean)) return clips
+  }
+  return null
 })
 
 /** Say the pure sound of a GPC. */
