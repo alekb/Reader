@@ -613,7 +613,7 @@ for (const [key, base, parts, sizes] of [
             return [
               (s ? 'Which is more of the same cake, ' : 'Which fraction is greater, ') + f + ' or ' + v + '/' + d + '?',
               Math.max(v, a) + '/' + d,
-              'Compare ' + a + ' and ' + many(v, 'piece') + ' of equal size.',
+              'Compare ' + many(a, 'piece') + ' with ' + many(v, 'piece') + '. The pieces are the same size.',
               [f, v + '/' + d],
             ]
           }
@@ -728,7 +728,7 @@ for (const [area, unit, small, k, g] of conversions) {
       g + (dir === 'mixed' ? 1 : 0),
       unit + dir,
       dir === 'mixed' ? 'Combine ' + l + ' and ' + r : dir === 'to' ? l + ' to ' + r : r + ' to ' + l,
-      rule + (dir === 'from' ? 'See how many groups fit.' : dir === 'to' ? 'Count that many for each ' + spelled(unit) + '.' : 'Change the ' + l + ' first. Then add the extra ' + r + '.'),
+      rule + (dir === 'from' ? 'See how many groups fit.' : dir === 'to' ? 'Count that many for each ' + spelled(unit) + '.' : 'Change every ' + spelled(unit) + ' to ' + r + '. Then add the extra ' + r + '.'),
       (n, s) => {
         const a = n(least, most),
           big = a === 1 ? spelled(unit) : l,
@@ -1347,7 +1347,7 @@ for (const most of [true, false])
   })
 add('data', 2, 'tally', 'Read tally marks', 'Each crossed group is five. Count by fives, then count the rest.', (n) => {
   const x = n(4, 19)
-  return ['How many do these marks show?', x, many(Math.floor(x / 5), 'group') + ' of 5 and ' + (x % 5) + ' more make ' + x + '.', undefined, undefined, undefined, { figure: ['tally', x] }]
+  return ['How many do these marks show?', x, x < 5 ? 'Count each mark. ' + x + ' in all.' : many(Math.floor(x / 5), 'group') + ' of 5' + (x % 5 ? ' and ' + (x % 5) + ' more make ' : x === 5 ? ' makes ' : ' make ') + x + '.', undefined, undefined, undefined, { figure: ['tally', x] }]
 })
 add('data', 3, 'graphtotal', 'All the votes on a graph', 'Find each bar. Then add all three.', (n) => {
   const v = [n(2, 9), n(2, 9), n(2, 9)]
