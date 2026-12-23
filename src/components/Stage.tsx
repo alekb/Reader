@@ -80,6 +80,7 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
   const [spot, setSpot] = useState({ at: Math.min(1, reached / total), facing: 0 })
   const spotRef = useRef(spot.at)
   const lastAct = useRef(0)
+  const finale = useRef({ until: 0, timers: [] as number[] })
   const taps = useRef(0)
 
   const play = (mine?: Act, theirs?: Act) => {
@@ -124,24 +125,34 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
   useEffect(() => {
     const distance = goal - spotRef.current
     if (!distance) return
-    const timers: number[] = []
+    // The lesson moves on moments after the last win. The high-five still plays
+    // out over the next scene, and only then does the buddy stroll back.
+    const last = goal === 1
+    const timers: number[] = last ? finale.current.timers : []
     const after = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms))
-    const finale = goal === 1
-    const wait = distance < 0 ? 900 : finale ? 60 : 480
+    if (last) {
+      spotRef.current = goal
+      finale.current.until = performance.now() + 60 + ACTS.walk + ACTS.highfive
+    }
+    const wait = last ? 60 : Math.max(distance < 0 ? 900 : 480, finale.current.until - performance.now())
     after(wait, () => {
       spotRef.current = goal
       setSpot({ at: goal, facing: distance > 0 ? 0.95 : -0.95 })
       play('walk')
       after(ACTS.walk, () => {
-        setSpot({ at: goal, facing: finale ? 0.5 : 0 })
-        if (finale) {
+        setSpot({ at: goal, facing: last ? 0.5 : 0 })
+        if (last) {
           play('highfive', 'highfive')
           cheerOn('🙌')
         }
       })
     })
+    if (!last) return () => timers.forEach(clearTimeout)
+  }, [goal])
+  useEffect(() => {
+    const { timers } = finale.current
     return () => timers.forEach(clearTimeout)
-  }, [goal, scene, title])
+  }, [])
 
   // While the child thinks, the friends keep each other company.
   useEffect(() => {

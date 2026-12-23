@@ -35,27 +35,35 @@ export function Character(props: Props) {
   const { voice = false, act, facing = 0 } = props
   const look = JSON.stringify(props.look ?? defaultLook(base))
   // Mood, acts and facing reach the living model; only a new look rebuilds it.
-  const now = useRef({ mood, facing })
+  const now = useRef({ mood, facing, voice })
+  const latest = useRef<{ act?: Act; at: number }>({ at: 0 })
   useEffect(() => {
     let active = true
     import('./buddyRenderer').then(({ mountBuddy }) => {
       if (!active || !canvas.current) return
-      buddy.current = mountBuddy(canvas.current, setReady, voice, base, JSON.parse(look), level, now.current.mood)
+      buddy.current = mountBuddy(canvas.current, setReady, base, JSON.parse(look), level, now.current.mood)
+      buddy.current.voice(now.current.voice)
       buddy.current.face(now.current.facing)
+      // Asked for while the model was still loading.
+      const { act, at } = latest.current
+      if (act && performance.now() - at < 1500) buddy.current.act(act)
     }).catch(() => { if (active) setReady(false) })
     return () => {
       active = false
       buddy.current?.dispose()
       buddy.current = null
     }
-  }, [base, look, level, size, voice])
+  }, [base, look, level, size])
   useEffect(() => {
-    now.current = { mood, facing }
+    now.current = { mood, facing, voice }
+    buddy.current?.voice(voice)
     buddy.current?.express(mood)
     buddy.current?.face(facing)
-  }, [mood, facing])
+  }, [mood, facing, voice])
   useEffect(() => {
-    if (act) buddy.current?.act(act.name)
+    if (!act) return
+    latest.current = { act: act.name, at: performance.now() }
+    buddy.current?.act(act.name)
   }, [act])
   const pixels = Math.min(size * 2, 432)
   return (

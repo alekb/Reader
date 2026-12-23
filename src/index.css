@@ -332,4 +332,4 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 .victory-cast { display: flex; align-items: flex-end; justify-content: center; width: 100%; }
 .victory-cast .buddy:last-child { margin-left: -34px; }
 .math-hero .buddy { margin: -14px -8px -14px -20px; }
-@media (max-height: 700px) { .stage-compact { height: 150px; } .stage-compact .hero { height: 72%; } }
+@media (max-height: 700px) { .stage { height: 176px; } .stage .stage-line { top: 26px; right: 8px; margin-right: 0; padding: 4px 11px; max-width: 62%; font-size: 14px; } .stage-compact { height: 150px; } .stage-compact .hero { height: 72%; } }

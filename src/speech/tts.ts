@@ -180,7 +180,7 @@ export function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
 /** Cancel everything queued or playing. */
 export function stopSpeaking() {
   generation++
-  voicing = null
+  voicing.clear()
   chain = Promise.resolve()
   if (isNative) TextToSpeech.stop().catch(() => {})
   else if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
@@ -212,16 +212,14 @@ export function currentGeneration() {
 }
 
 /** What is audible right now, so the buddy's mouth can follow it. */
-let voicing: object | null = null
+const voicing = new Set<object>()
 function voiced(sound: Promise<void>): Promise<void> {
   const token = {}
-  voicing = token
-  return sound.finally(() => {
-    if (voicing === token) voicing = null
-  })
+  voicing.add(token)
+  return sound.finally(() => voicing.delete(token))
 }
 export function isSpeaking(): boolean {
-  return voicing !== null
+  return voicing.size > 0
 }
 
 // ---- Audio clip playback (recorded sounds) ----

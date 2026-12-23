@@ -8,6 +8,13 @@ import { isSpeaking } from '../speech/tts'
 // dashboard) only need one frame; everyone else is alive.
 const SIDE = 432
 const ALIVE = 150
+// Slow phones draw fewer frames instead of falling behind: all the buddies on
+// screen together get at most about half of the main thread.
+const crowd = new Set<HTMLCanvasElement>()
+let drawCost = 0
+function frameGap() {
+  return Math.min(200, Math.max(40, drawCost * crowd.size * 2))
+}
 let renderer: T.WebGLRenderer | undefined
 const camera = new T.OrthographicCamera(-102, 102, 102, -102, 1, 800)
 camera.position.z = 400
@@ -31,6 +38,8 @@ function watchTouches() {
 export interface Buddy {
   express(mood: Mood): void
   act(name: Act): void
+  /** Whether this buddy's mouth moves when the app speaks. */
+  voice(on: boolean): void
   /** Turn the whole body, in radians: positive faces right. */
   face(angle: number): void
   dispose(): void
@@ -39,8 +48,6 @@ export interface Buddy {
 export function mountBuddy(
   canvas: HTMLCanvasElement,
   ready: (value: boolean) => void,
-  /** This buddy's mouth moves when the app speaks. */
-  voice: boolean,
   ...args: Parameters<typeof buddyModel>
 ): Buddy {
   const ctx = canvas.getContext('2d')
@@ -64,7 +71,8 @@ export function mountBuddy(
     acting: Act | undefined,
     actStart = 0,
     facing = 0,
-    faced = 0
+    faced = 0,
+    talks = false
   const look: [number, number] = [0, 0]
   /** Follow the child's finger or the action, else glance around. */
   function watch(now: number, t: number) {
@@ -87,7 +95,10 @@ export function mountBuddy(
     const moving = !reduced.matches && canvas.width >= ALIVE
     if (moving && visible) frame = requestAnimationFrame(draw)
     if (now < next) return
-    next = now + 40
+    next = now + frameGap()
+    if (moving && visible) crowd.add(canvas)
+    else crowd.delete(canvas)
+    const begun = performance.now()
     const t = moving ? (now - start) / 1000 : 0
     const wave = Math.sin(t * 2.6)
     faced += (facing - faced) * 0.25
@@ -112,7 +123,7 @@ export function mountBuddy(
       act: moving ? acting : undefined,
       u: acting ? (now - actStart) / ACTS[acting] : 0,
       look,
-      talking: moving && voice && isSpeaking(),
+      talking: moving && talks && isSpeaking(),
       since: moving ? (now - felt) / 1000 : 0,
     })
     const side = Math.min(SIDE, canvas.width)
@@ -123,6 +134,7 @@ export function mountBuddy(
     scene.remove(root)
     ctx!.clearRect(0, 0, canvas.width, canvas.height)
     ctx!.drawImage(gpu.domElement, 0, SIDE - side, side, side, 0, 0, canvas.width, canvas.height)
+    drawCost += (performance.now() - begun - drawCost) * 0.1
   }
   let lastX = 0
   function begin(event: PointerEvent) {
@@ -160,6 +172,7 @@ export function mountBuddy(
     if (visible === entry.isIntersecting) return
     visible = entry.isIntersecting
     if (visible) restart()
+    else crowd.delete(canvas)
   })
   observer.observe(canvas)
   reduced.addEventListener('change', restart)
@@ -167,6 +180,7 @@ export function mountBuddy(
   canvas.addEventListener('pointermove', rotate)
   function release() {
     observer.disconnect()
+    crowd.delete(canvas)
     cancelAnimationFrame(frame)
     gpu.domElement.removeEventListener('webglcontextlost', lost)
     gpu.domElement.removeEventListener('webglcontextrestored', restore)
@@ -188,7 +202,16 @@ export function mountBuddy(
       actStart = performance.now()
     },
     face(angle) {
+      if (facing === angle) return
       facing = angle
+      // A still picture has no next frame to ease into.
+      if (reduced.matches || canvas.width < ALIVE) {
+        faced = angle
+        restart()
+      }
+    },
+    voice(on) {
+      talks = on
     },
     dispose: release,
   }
