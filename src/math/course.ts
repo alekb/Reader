@@ -27,7 +27,13 @@ export function task(o: Objective, n: Num, story: boolean): Question {
   // for a round answer they are round too, or the only round choice would give it away.
   const jump = step === 1 && d >= 20 ? 10 ** (answer.match(/0*$/)![0].length) : step
   const close = [d - jump, d + jump, d + jump * 2, d + jump * 3]
-  const mistakes = options?.every((v) => typeof v === 'number') ? [...options, ...close] : (options ?? close)
+  let mistakes = options?.every((v) => typeof v === 'number') ? [...options, ...close] : (options ?? close)
+  if (options?.length && options.every((v) => typeof v === 'number')) {
+    const wrong = options.filter((v) => fmt(v) !== answer)
+    // Mistakes that all fall on one side would make the answer always the greatest, or always the least.
+    const side = wrong.every((v) => v < d) ? 1 : wrong.every((v) => v > d) ? -1 : 0
+    if (side) mistakes = [...wrong.slice(0, n(1, 2)), d + side * jump, d + side * jump * 2, ...mistakes]
+  }
   for (const v of mistakes) {
     if (!choices.includes(fmt(v)) && !(typeof v === 'number' && d >= 0 && v < 0)) choices.push(fmt(v))
     if (choices.length === 4) break
@@ -117,7 +123,7 @@ for (const [label, symbol, other] of [
     return [
       'Count the ' + label + '.',
       x,
-      (x === 1 ? 'There is 1 of the ' + label + ' and ' : 'There are ' + x + ' ' + label + ' and ') + y + ' other ' + (y === 1 ? 'shape.' : 'shapes.'),
+      (x === 1 ? 'There is 1 ' + label.slice(0, -1) + ' and ' : 'There are ' + x + ' ' + label + ' and ') + y + ' other ' + (y === 1 ? 'shape.' : 'shapes.'),
       undefined,
       undefined,
       undefined,
@@ -377,7 +383,7 @@ for (let i = 0; i < names.length; i++) {
           return [
             'What number is ' + (i === 1 ? many(top, 'ten') : i ? many(digit, 'hundred') + ', ' + many(top, 'ten') + ' and ' + many(t, 'one') : many(top, 'ten') + ' and ' + many(digit, 'one')) + '?',
             made,
-            i === 1 ? 'Count by tens, ' + top + ' times.' : i ? digit * 100 + ' + ' + top * 10 + ' + ' + t + ' = ' + made + '.' : top * 10 + ' + ' + digit + ' = ' + made + '.',
+            i === 1 ? 'Count by tens, ' + many(top, 'time') + '.' : i ? digit * 100 + ' + ' + top * 10 + ' + ' + t + ' = ' + made + '.' : top * 10 + ' + ' + digit + ' = ' + made + '.',
             // Adding the digits, swapping them, or a zero too many.
             i === 1 ? [top, top + 10, top * 100] : i ? [digit + top + t, digit * 100 + t * 10 + top, digit * 1000 + top * 10 + t] : [top + digit, digit * 10 + top, top * 100 + digit],
           ]
@@ -451,7 +457,7 @@ for (const [digits, g] of [
                 ? 'A square is cut into ' + scale + ' equal parts. ' + a + (a === 1 ? ' part is' : ' parts are') + ' shaded. What is the shaded amount as a decimal?'
                 : 'Write ' + a + '/' + scale + ' as a decimal.',
               a / scale,
-              why + a + ' units give ' + x + '.',
+              why + many(a, 'unit') + (a === 1 ? ' gives ' : ' give ') + x + '.',
               [(a / scale) * 10, a / scale / 10, a],
             ]
           case '×':
@@ -468,8 +474,8 @@ for (const [digits, g] of [
             return [
               s
                 ? other
-                  ? b + ' friends share ' + fmt((a * b) / scale) + ' liters of juice equally. How many liters does each friend get?'
-                  : 'A rope is ' + fmt((a * b) / scale) + ' meters long. It is cut into ' + b + ' equal pieces. How many meters long is each piece?'
+                  ? b + ' friends share ' + many(fmt((a * b) / scale), 'liter') + ' of juice equally. How many liters does each friend get?'
+                  : 'A rope is ' + many(fmt((a * b) / scale), 'meter') + ' long. It is cut into ' + b + ' equal pieces. How many meters long is each piece?'
                 : fmt((a * b) / scale) + ' ÷ ' + b + ' = ?',
               a / scale,
               why + a * b + ' ÷ ' + b + ' = ' + a + ' units.',
@@ -736,7 +742,7 @@ for (const [area, unit, small, k, g] of conversions) {
           dir === 'from' ? a : v,
           rule + a + ' groups of ' + k + ' make ' + a * k + (b ? '. ' + b + ' more makes ' + v : '') + '.',
           // Using ten instead of the real number of units, or adding where it should multiply.
-          dir === 'from' ? [a * 10, a + 1, v - k] : dir === 'to' ? [a * (k === 10 ? 100 : 10), a + k, v + k] : [a + b, v - b, a * 10 + b],
+          dir === 'from' ? [a - 1, a * 10, a + 1] : dir === 'to' ? [a * (k === 10 ? 100 : 10), a + k, v + k] : [a + b, v - b, a * 10 + b],
         ]
       },
     )
@@ -749,6 +755,7 @@ for (const [key, sizes, percents] of [
 ] as const) {
   for (const kind of ['part', 'whole', 'discount'] as const) {
     replaces('ratio-' + kind + key, ...percents.filter((p) => p !== key).map((p) => 'ratio-' + kind + p))
+    if (key === 10) replaces('ratio-' + kind + key, 'ratio-' + kind + 100)
     add(
       'ratio',
       7,
@@ -1102,7 +1109,7 @@ for (const minutes of [5, 15, 30, 60, 90]) {
         const a = n(12, 72) * 5,
           d = minutes * n(1, 3),
           b = a + d
-        const show = (v: number) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0')
+        const show = (v: number) => (Math.floor(v / 60) || 12) + ':' + String(v % 60).padStart(2, '0')
         const val = mode === 'duration' ? d : mode === 'start' ? a : b
         return [
           mode === 'duration'

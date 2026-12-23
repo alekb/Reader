@@ -323,10 +323,10 @@ export function MathKingdom() {
                 const q = current.question
                 selectStrategy('')
                 const text =
-                  (e.trap && status(data, e.id).trap ? correction(e.id) + ' ' : '') +
-                  q.explain +
+                  (e.trap && status(data, e.id).trap ? (correction(e.id) ?? '') + ' ' : '') +
+                  q.explain.replace(/[^.!?]$/, '$&.') +
                   ' ' +
-                  (e.right ? '' : 'The answer is ' + q.answer + '.')
+                  (e.right ? '' : q.text.endsWith('Is Bongo right?') ? 'Bongo is ' + (q.answer === 'Yes' ? 'right.' : 'not right.') : 'The answer is ' + q.answer + '.')
                 if (e.right) sfx.correct()
                 cue(e.right ? 'right' : 'wrong', from)
                 show({ text, right: e.right, answer: q.answer, xp: e.xp })
@@ -457,6 +457,13 @@ function Puzzle({
             <Words text={sample.text} />
             <Picture q={sample} example />
             {sample.model && !sample.action && <Model q={sample} />}
+            {sample.choose && (
+              <div className="flex flex-wrap justify-center gap-4">
+                {sample.choices.map((v) => (
+                  <Choice key={v} q={sample} value={v} />
+                ))}
+              </div>
+            )}
             <p>
               <MathText text={sample.explain} />
             </p>

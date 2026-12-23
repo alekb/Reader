@@ -104,14 +104,24 @@ function evidence(m: MathData, id: string) {
     .sort((a, b) => a.at - b.at || a.key.localeCompare(b.key))
     .slice(-16)
 }
-/** Move work saved under a goal that was merged into another. Returns the same object when there is nothing to move. */
+const known = new Set(skills)
+/**
+ * Move work saved under a goal that was merged into another. A mission or starting point for a goal
+ * this version does not have (another device may be newer) is left out: it could not be shown.
+ * Returns the same object when there is nothing to change.
+ */
 export function upgradeMath(m: MathData): MathData {
   const old = (id: string) => currentId(id) !== id
+  const missing = (id: string) => !known.has(currentId(id))
+  // A check has no goal of its own.
+  const lost = !!m.run?.focus && missing(m.run.focus)
   if (
     !m.events.some((e) => old(e.id)) &&
     !Object.keys(m.archive ?? {}).some(old) &&
-    !Object.values(m.placement).some((v) => old(v.id)) &&
-    !old(m.run?.focus ?? '')
+    m.placement &&
+    !Object.values(m.placement).some((v) => old(v.id) || missing(v.id)) &&
+    !old(m.run?.focus ?? '') &&
+    !lost
   )
     return m
   const archive: Record<string, string> = {}
@@ -120,8 +130,12 @@ export function upgradeMath(m: MathData): MathData {
     ...m,
     ...(m.archive ? { archive } : {}),
     events: m.events.map((e) => (old(e.id) ? { ...e, id: currentId(e.id) } : e)),
-    placement: Object.fromEntries(Object.entries(m.placement).map(([name, v]) => [name, { ...v, id: currentId(v.id) }])),
-    run: m.run && { ...m.run, focus: currentId(m.run.focus) },
+    placement: Object.fromEntries(
+      Object.entries(m.placement ?? {})
+        .filter(([, v]) => !missing(v.id))
+        .map(([name, v]) => [name, { ...v, id: currentId(v.id) }]),
+    ),
+    run: lost ? null : m.run && { ...m.run, focus: currentId(m.run.focus) },
   }
 }
 export function mergeMath(a = initial, b = initial): MathData {
@@ -355,6 +369,7 @@ export function correction(id: string) {
       borrow: 'Exchange one ten for ten ones before subtracting. Keep the top and bottom numbers in order.',
       product: 'Make equal rows. Adding the two numbers counts neither the rows nor their contents correctly.',
       inverse: 'Keep taking away equal groups. Count how many groups you made.',
+      perimeter: 'Perimeter goes all the way around the edge. Multiplying gives the space inside.',
       balance: 'The equal sign means both sides have the same value. Leave room for the known part.',
       unit: 'Cut two identical circles into different numbers of equal pieces. Compare one piece of each.',
     } as Record<string, string>

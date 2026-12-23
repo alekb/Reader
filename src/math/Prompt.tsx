@@ -101,13 +101,16 @@ export function Choice({ q, value }: { q: Question; value: string }) {
         {GLYPHS[glyph]}
       </span>
     )
-  if (SIDES[value] || SHAPES[value])
+  if (SIDES[value] || SHAPES[value]) {
+    // "Which one is the cone?" would be answered by the word alone.
+    const named = !q.text.startsWith('Which one is the')
     return (
-      <span className="grid justify-items-center gap-1">
+      <span className="grid justify-items-center gap-1" role={named ? undefined : 'img'} aria-label={named ? undefined : value}>
         {SHAPES[value] ? <Shape name={value} width={76} /> : <Polygon sides={SIDES[value]} width={64} />}
-        {value}
+        {named && value}
       </span>
     )
+  }
   if (PAINT[value.toLowerCase()])
     return (
       <span>

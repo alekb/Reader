@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { initial, begin, respond, next, status, tracks, mergeMath, recommend, answers, type MathData } from './engine'
+import { correction, initial, begin, respond, next, status, tracks, mergeMath, recommend, answers, type MathData } from './engine'
 import { worlds, skills, generate, transfer } from './curriculum'
 import { useProgress } from '../store/progressStore'
 import { mergeProgress } from '../firebase/sync'
@@ -189,7 +189,22 @@ describe('short lessons', () => {
 })
 import { migrateProgress, createProgress } from '../engine/progress'
 import { upgradeMath } from './engine'
+import released from './ids-2.0.json'
 describe('goals that were merged', () => {
+  it('still has a home for every goal of version 2.0', () => {
+    expect(released.length).toBe(712)
+    expect(released.filter((id) => !skills.includes(merged[id] ?? id))).toEqual([])
+  })
+  it('drops a mission or starting point for a goal it does not know, and nothing else', () => {
+    const m = solve(begin(initial, 'lesson', 'area', 1))
+    const newer = { ...m, run: { ...m.run!, focus: 'from-the-future' }, placement: { Shapes: { id: 'from-the-future', at: 1 }, Numbers: { id: 'round', at: 1 } } }
+    const kept = upgradeMath(newer)
+    expect(kept.run).toBeNull()
+    expect(Object.keys(kept.placement)).toEqual(['Numbers'])
+    expect(kept.events).toEqual(m.events)
+    const check = begin(initial, 'full', '', 1)
+    expect(upgradeMath(check)).toBe(check)
+  })
   it('leads every old id to a goal that exists, in the same ladder', () => {
     expect(Object.keys(merged).length).toBeGreaterThan(100)
     for (const [old, kept] of Object.entries(merged)) {
@@ -275,6 +290,24 @@ describe('clear questions', () => {
       for (const line of lessons[lessonFor(id)].lines)
         if (!(readable(line) in female.phrases) || !(readable(line) in male.phrases)) missing.add(line)
     expect([...missing]).toEqual([])
+  })
+  it('does not give the answer away by its size', () => {
+    for (const id of Object.keys(course)) {
+      let least = 0,
+        most = 0,
+        all = 0
+      each(id, (q) => {
+        const v = q.choices.map(Number)
+        if (v.length < 4 || v.some(Number.isNaN)) return
+        all++
+        if (+q.answer === Math.min(...v)) least++
+        if (+q.answer === Math.max(...v)) most++
+      })
+      if (all > 20) expect(Math.max(least, most) / all, id).toBeLessThan(0.9)
+    }
+  })
+  it('has a correction for every known mistake', () => {
+    for (const id of skills) each(id, (q) => { if (q.trap) expect(correction(id), id).toBeTruthy() })
   })
   it('never asks a child to type an answer when several would be right', () => {
     for (const id of skills)
