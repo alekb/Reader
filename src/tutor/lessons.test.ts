@@ -95,6 +95,28 @@ describe('reading questions', () => {
         }
       }
   })
+  it('still comes round when phonics practice fills the history in between', () => {
+    for (const deck of decks)
+      for (const between of [300, 900]) {
+        const names = new Set(deck.map((c) => c.skill))
+        const seen = new Set<string>()
+        let p = child()
+        for (let n = 1; n <= Math.ceil(names.size / 4); n++) {
+          sitting(p, deck).forEach((c, i) => {
+            seen.add(c.skill)
+            p = track(p, c.skill, c.skill === 'Irregular spelling' ? c.choices[0] : c.prompt, true, 0, 0, '', 10000 * n + i)
+          })
+          const filler = Array.from({ length: between }, (_, i) => ({ key: n + '-' + i, skill: 'gpc', item: 's', at: 10000 * n + 100 + i, correct: true, hints: 0, ms: 0, error: '' }))
+          p = { ...p, tutor: mergeTutor(p.tutor, { ...empty, events: filler }) }
+        }
+        expect([...seen].sort()).toEqual([...names].sort())
+      }
+  })
+  it('keeps the latest practice from both devices', () => {
+    expect(mergeTutor({ ...empty, last: { Rhyme: 5, Deletion: 1 } }, { ...empty, last: { Rhyme: 3, Inference: 2 } }).last).toEqual({ Rhyme: 5, Deletion: 1, Inference: 2 })
+    expect('last' in mergeTutor(empty, empty)).toBe(false)
+    expect(track(child(), 'Sequencing', 'A book', true).tutor!.last).toBeUndefined()
+  })
   it('has a recording of everything it says', () => {
     const missing = new Set<string>()
     for (const line of [...all.flatMap(([, l]) => l.lines), ...[...ears, ...advanced, ...placement].flatMap((c) => (c.skill === 'oral' ? [c.why] : [c.prompt, c.why]))])

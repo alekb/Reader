@@ -169,7 +169,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       )}
       {selected && (
         <p role="status">
-          {selected === good ? '✓ ' : clue(selected) && clue(selected) + ' '}
+          {selected === good && '✓ '}
           <SoundText text={c.why} />
         </p>
       )}

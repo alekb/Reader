@@ -1,9 +1,10 @@
 import type { Progress } from '../engine/types'
 import { WORD_BY_TEXT } from '../content/words'
 import { GPC_BY_ID } from '../content/gpcs'
+import { inDeck } from './cards'
 
 export type Attempt = { key: string; skill: string; item: string; at: number; correct: boolean; hints: number; ms: number; error: string }
-export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[] }
+export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[]; /** When each kind of reading question was last practiced. Outlives the events, which are capped. */ last?: Record<string, number> }
 export const empty: Tutor = { events: [], books: [], awards: [] }
 export const labels: Record<string, string> = {
   gpc: 'Letter sounds',
@@ -59,6 +60,8 @@ export function priority(p: Progress, skill: string, item: string) {
   const recent = p.tutor?.events.filter((e) => e.skill === skill && e.item === item).slice(-4) ?? []
   return recent.reduce((n, e) => n * 0.5 + (e.hints ? 2 : e.correct ? -1 : 3), 0)
 }
+const latest = (a: Record<string, number> = {}, b: Record<string, number> = {}) =>
+  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, Math.max(a[k] ?? 0, b[k] ?? 0)]))
 export function mergeTutor(a?: Tutor, b?: Tutor): Tutor {
   const x = a ?? empty,
     y = b ?? empty
@@ -68,6 +71,7 @@ export function mergeTutor(a?: Tutor, b?: Tutor): Tutor {
     books: [...new Set([...x.books, ...y.books])],
     awards: [...new Set([...x.awards, ...y.awards])],
     ...(x.learned || y.learned ? { learned: [...new Set([...(x.learned ?? []), ...(y.learned ?? [])])] } : {}),
+    ...(x.last || y.last ? { last: latest(x.last, y.last) } : {}),
   }
 }
 export function track(p: Progress, skill: string, item: string, correct: boolean, hints = 0, ms = 0, error = '', at = Date.now()): Progress {
@@ -80,7 +84,7 @@ export function track(p: Progress, skill: string, item: string, correct: boolean
   const past = events.filter((v) => v.skill === skill && v.item === item)
   if (correct && !hints && past.some((v) => v.correct && !v.hints && at - v.at >= 604800000)) awards.add('💎 A week remembered')
   if (correct && !hints && past.some((v) => !v.correct)) awards.add('🏅 Perseverance')
-  return { ...p, updatedAt: at, tutor: { ...t, events, awards: [...awards] } }
+  return { ...p, updatedAt: at, tutor: { ...t, events, awards: [...awards], ...(inDeck(skill, item) ? { last: { ...t.last, [skill]: at } } : {}) } }
 }
 // Negative statuses mirror ReadingMatch. No recognition result changes mastery.
 export function compareReading(expected: string, position: number) {

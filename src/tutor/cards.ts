@@ -211,16 +211,19 @@ export const advanced = [
   ),
 ]
 
+const asked = (c: Card, skill: string, item: string) => skill === c.skill && (item === c.prompt || item === c.choices[0])
+/** Whether an answer came from one of these decks. Books and other games save under some of the same skills. */
+export const inDeck = (skill: string, item: string) => [...ears, ...advanced].some((c) => asked(c, skill, item))
+
 /**
  * One sitting: a few skills, with their questions side by side so each can start
  * with its lesson. Up to two skills with a question missed last time, taking turns,
- * then the ones practiced least. Hearing a question again does not make it hard.
+ * then the ones not practiced for longest. Hearing a question again does not make it hard.
  */
 export function sitting(p: Progress, cards: Card[], skills = 4, each = 3): Card[] {
   const done = new Map(
     cards.map((c) => {
-      // Other parts of the app save under some of these skills too: only this deck's own questions count.
-      const own = p.tutor?.events.filter((e) => e.skill === c.skill && (e.item === c.prompt || e.item === c.choices[0])) ?? []
+      const own = p.tutor?.events.filter((e) => asked(c, e.skill, e.item)) ?? []
       const last = own.at(-1)
       return [c, { times: own.length, at: last?.at ?? 0, missed: !!last && !last.correct }]
     }),
@@ -228,10 +231,10 @@ export function sitting(p: Progress, cards: Card[], skills = 4, each = 3): Card[
   const all = [...new Set(cards.map((c) => c.skill))].map((skill) => {
     const own = cards.filter((c) => c.skill === skill)
     const past = own.map((c) => done.get(c)!)
-    return { own, missed: past.some((d) => d.missed), times: past.reduce((n, d) => n + d.times, 0), at: Math.max(...past.map((d) => d.at)) }
+    return { own, missed: past.some((d) => d.missed), at: Math.max(p.tutor?.last?.[skill] ?? 0, ...past.map((d) => d.at)) }
   })
   const hard = all.filter((s) => s.missed).sort((a, b) => a.at - b.at).slice(0, 2)
-  const rest = all.filter((s) => !hard.includes(s)).sort((a, b) => a.times - b.times || a.at - b.at)
+  const rest = all.filter((s) => !hard.includes(s)).sort((a, b) => a.at - b.at)
   return [...hard, ...rest].slice(0, skills).flatMap(({ own }) =>
     shuffle(own)
       .sort((a, b) => Number(done.get(b)!.missed) - Number(done.get(a)!.missed) || done.get(a)!.times - done.get(b)!.times)
