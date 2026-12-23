@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION_NAME: "2.0.0"
+  VERSION_NAME: "2.1.0"
   # Optional: repository secrets that point the builds at a different Firebase
   # project. Unset, the built-in project in src/firebase/config.ts is used.
   VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
