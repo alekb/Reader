@@ -112,6 +112,22 @@ describe('reading questions', () => {
         expect([...seen].sort()).toEqual([...names].sort())
       }
   })
+  it('still takes turns on a tablet with the wrong date', () => {
+    const year = 365 * 86400000
+    for (const deck of decks)
+      for (const when of [(n: number) => (n < 10 ? year * 50 : year * 48), (n: number) => (n === 3 ? year * 60 : year * 50)]) {
+        const names = new Set(deck.map((c) => c.skill))
+        const seen = Object.fromEntries([...names].map((s) => [s, 0]))
+        let p = child()
+        for (let n = 0; n < 40; n++)
+          sitting(p, deck).forEach((c, i) => {
+            if (n >= 10) seen[c.skill]++
+            p = track(p, c.skill, c.skill === 'Irregular spelling' ? c.choices[0] : c.prompt, true, 0, 0, '', when(n) + n * 60000 + i)
+          })
+        const fair = (30 * 12) / names.size
+        for (const [skill, times] of Object.entries(seen)) expect(Math.abs(times - fair), skill).toBeLessThanOrEqual(fair * 0.35)
+      }
+  })
   it('keeps the latest practice from both devices', () => {
     expect(mergeTutor({ ...empty, last: { Rhyme: 5, Deletion: 1 } }, { ...empty, last: { Rhyme: 3, Inference: 2 } }).last).toEqual({ Rhyme: 5, Deletion: 1, Inference: 2 })
     expect('last' in mergeTutor(empty, empty)).toBe(false)

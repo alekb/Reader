@@ -4,7 +4,7 @@ import { GPC_BY_ID } from '../content/gpcs'
 import { inDeck } from './cards'
 
 export type Attempt = { key: string; skill: string; item: string; at: number; correct: boolean; hints: number; ms: number; error: string }
-export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[]; /** When each kind of reading question was last practiced. Outlives the events, which are capped. */ last?: Record<string, number> }
+export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[]; /** When each kind of reading question was last practiced: always later than the others, even if the clock was wrong. Outlives the events, which are capped. */ last?: Record<string, number> }
 export const empty: Tutor = { events: [], books: [], awards: [] }
 export const labels: Record<string, string> = {
   gpc: 'Letter sounds',
@@ -84,7 +84,7 @@ export function track(p: Progress, skill: string, item: string, correct: boolean
   const past = events.filter((v) => v.skill === skill && v.item === item)
   if (correct && !hints && past.some((v) => v.correct && !v.hints && at - v.at >= 604800000)) awards.add('💎 A week remembered')
   if (correct && !hints && past.some((v) => !v.correct)) awards.add('🏅 Perseverance')
-  return { ...p, updatedAt: at, tutor: { ...t, events, awards: [...awards], ...(inDeck(skill, item) ? { last: { ...t.last, [skill]: at } } : {}) } }
+  return { ...p, updatedAt: at, tutor: { ...t, events, awards: [...awards], ...(inDeck(skill, item) ? { last: { ...t.last, [skill]: Math.max(at, 1 + Math.max(0, ...Object.values(t.last ?? {}))) } } : {}) } }
 }
 // Negative statuses mirror ReadingMatch. No recognition result changes mastery.
 export function compareReading(expected: string, position: number) {
