@@ -30,6 +30,15 @@ describe('sticker world', () => {
       items.forEach((a, i) => items.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(3)))
     }
   })
+  it('keeps small things off the exact spot of big ones, for any mix', () => {
+    let seed = 1
+    const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    for (let round = 0; round < 300; round++) {
+      const ids = [...new Set(Array.from({ length: 30 }, () => STICKERS[next(60)].id))].slice(0, WORLD_MAX)
+      const spots = ids.reduce(addTo, [] as ReturnType<typeof addTo>).map((i) => i.x + ',' + i.y)
+      expect(new Set(spots).size).toBe(ids.length)
+    }
+  })
   it('parks a ride on the other side, clear of the rest', () => {
     const items = ['cake', 'pie', 'crown', 'gem', 'car'].reduce(addTo, [] as ReturnType<typeof addTo>)
     const spot = freeSpot(items, 'car', (x) => x > 50)

@@ -49,17 +49,24 @@ export function freeSpot(items: Placed[], id: string, fits: (x: number) => boole
   const spots = (wet ? [0, -4] : high ? [0, 9, 16] : [0, -6, 3])
     .flatMap((dy) => (wet ? POND : high ? SKY : COLUMNS).map((x) => ({ x, y: home + dy })))
     .filter((s) => fits(s.x))
+    .map((s) => moveTo([], id, s.x, s.y)[0])
   const room = ({ x, y }: { x: number; y: number }) => {
     // Between middles, less what the two take up. Small things may stand in front of scenery.
     const nearest = Math.min(
       40,
       ...items
-        .filter((i) => i.id !== id && !(Math.max(size, sizeOf(i.id)) > 2 * Math.min(size, sizeOf(i.id)) && !high))
-        .map((i) => Math.hypot(i.x - x, i.y - sizeOf(i.id) / 2 - (y - size / 2)) - (sizeOf(i.id) + size) * 0.4),
+        .filter((i) => i.id !== id)
+        .map((i) => {
+          const other = sizeOf(i.id)
+          if (!high && Math.max(size, other) > 2 * Math.min(size, other)) return Math.hypot(i.x - x, i.y - y)
+          return Math.hypot(i.x - x, i.y - other / 2 - (y - size / 2)) - (other + size) * 0.4
+        }),
     )
     return !wet && !high && size < 25 && Math.abs(x - BUDDY_HOME) < 15 ? nearest - 12 : nearest
   }
-  return spots.reduce((best, s) => (room(s) > room(best) ? s : best))
+  const taken = (s: Placed) => items.some((i) => i.id !== id && Math.hypot(i.x - s.x, i.y - s.y) < 3)
+  const open = spots.filter((s) => !taken(s))
+  return (open.length ? open : spots).reduce((best, s) => (room(s) > room(best) ? s : best))
 }
 
 /** Put a sticker in the world where it belongs. When it is full, the one left alone longest goes back to the book. */

@@ -39,6 +39,8 @@ interface Props extends Partial<Line> {
   ground?: ReactNode
   /** Who or what the story is about, standing between the friends. */
   guest?: string
+  /** Leaves the child's stickers at home, where another picture would distract from the one being taught. */
+  focus?: boolean
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -70,7 +72,7 @@ function toss(from: Element, to: Element) {
  * what happens. The buddy catches right answers, walks a step along the quest
  * for each win, and high-fives the friend waiting at the end.
  */
-export function Stage({ title, count, scene, total, reached, turn, prop, ground, guest, text = '', mood = 'idle', compact = false }: Props) {
+export function Stage({ title, count, scene, total, reached, turn, prop, ground, guest, focus, text = '', mood = 'idle', compact = false }: Props) {
   const p = useProgress((s) => s.progress)!
   const friend = friendOf(p.character, turn)
   const buddy = useRef<HTMLButtonElement>(null)
@@ -78,7 +80,7 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
   const [friendAct, setFriendAct] = useState<{ name: Act }>()
   const [hop, setHop] = useState({ id: 0, kind: '' })
   // Stickers from the child's world come along, and join in when an answer is right.
-  const pals = companions(p)
+  const pals = focus ? [] : companions(p)
   const [joy, setJoy] = useState(0)
   const [shout, setShout] = useState({ id: 0, text: '' })
   const [spot, setSpot] = useState({ at: Math.min(1, reached / total), facing: 0 })

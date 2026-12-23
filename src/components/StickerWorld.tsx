@@ -106,12 +106,13 @@ export function StickerWorld() {
   function under(e: PointerEvent): Element | undefined {
     const stack = document.elementsFromPoint(e.clientX, e.clientY)
     const size = (el: Element) => STICKER_BY_ID[el.getAttribute('data-id')!].size
-    const character = stack.some((el) => el.closest('.world-buddy, .world-friend'))
-    const found = [...new Set(stack.map((el) => el.closest('.world-sticker')).filter((el) => el !== null))]
-    return found.filter((el) => !character || size(el) < 16).sort((a, b) => size(a) - size(b))[0]
+    const character = stack.findIndex((el) => el.closest('.world-buddy, .world-friend'))
+    const found = stack.filter((el) => el.matches('.world-sticker'))
+    return found.filter((el) => character < 0 || stack.indexOf(el) < character || size(el) < 16).sort((a, b) => size(a) - size(b))[0]
   }
 
   function poke() {
+    if (grabbed.current) return
     sfx.pop()
     setAct({ name: 'giggle' })
     setFriendAct({ name: 'giggle' })
@@ -147,10 +148,17 @@ export function StickerWorld() {
     grab.current = null
     setHeld(null)
     const item = world.items.find((i) => i.id === g.id)
+    // The browser took the touch over (to scroll, say): put it back where it was.
+    if (e.type !== 'pointerup') {
+      grabbed.current = false
+      return
+    }
+    // The click that belongs to this touch comes right after it.
+    setTimeout(() => (grabbed.current = false), 60)
     if (g.moved && held) {
       arrange({ items: moveTo(world.items, held.id, held.x, held.y) })
       sfx.pop()
-    } else if (item && e.type === 'pointerup') play(item, scene.current!.querySelector(`[data-id="${g.id}"]`)!)
+    } else if (item) play(item, scene.current!.querySelector(`[data-id="${g.id}"]`)!)
   }
   function keys(e: KeyboardEvent, item: Placed) {
     const step = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key]
@@ -164,7 +172,7 @@ export function StickerWorld() {
   // Drawn in a fixed order so that a sticker keeps its element while its place in the list changes.
   const items = world.items.filter((i) => STICKER_BY_ID[i.id]).sort((a, b) => a.id.localeCompare(b.id))
   return (
-    <section ref={scene} className={`sticker-world ${world.night ? 'night' : ''} ${now ? 'fx-' + now.id : ''}`} aria-label="Buddy World" onPointerDown={down} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
+    <section ref={scene} className={`sticker-world ${world.night ? 'night' : ''} ${now ? 'fx-' + now.id : ''}`} aria-label="Buddy World" onPointerDown={down} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop} onLostPointerCapture={drop}>
       <div className="world-fx" key={'fx' + playing.n} aria-hidden="true" />
       <div className="world-pond" aria-hidden="true" />
       {(now?.play === 'party' || now?.name === 'Circus') && <Confetti key={playing.n} />}
@@ -189,7 +197,7 @@ export function StickerWorld() {
             onKeyDown={(e) => keys(e, item)}
             onClick={(e) => {
               // Fingers and mice are handled by the scene; this is the keyboard or a screen reader.
-              if (e.detail === 0 && !grabbed.current) play(item, e.currentTarget)
+              if (e.detail === 0) play(item, e.currentTarget)
             }}
           >
             <span key={on ? playing.n : 0} className={on ? 'play-' + s.play : ''}>
