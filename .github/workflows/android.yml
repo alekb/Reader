@@ -81,6 +81,7 @@ jobs:
         with:
           name: reader-quest-web
           path: dist
+          retention-days: 7
       - name: Build the app for Android
         run: npm run build && npx cap sync android
         env:
@@ -105,6 +106,7 @@ jobs:
         with:
           name: reader-quest-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
           if-no-files-found: error
       - name: Decode signing key
         # Signs both the self-updating APK and the Play Store bundle. Every published
