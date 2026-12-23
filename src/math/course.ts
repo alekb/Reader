@@ -1,6 +1,8 @@
 import type { Question } from './curriculum'
 
 export const grades = ['Pre-K', 'Kindergarten', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Extension']
+/** Grade 3: from here on children can read the questions themselves. */
+export const READS_ALONE = 4
 type Num = (lo: number, hi: number) => number
 type Item = [string, number | string, string, (string | number)[]?, Question['model']?, number[]?]
 type Objective = { area: string; grade: number; name: string; hint: string; make: (n: Num, story: boolean) => Item }

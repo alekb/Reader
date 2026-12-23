@@ -1,5 +1,5 @@
 import { Path } from './Path'
-import { gradeOf, grades } from './course'
+import { gradeOf, grades, READS_ALONE } from './course'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
@@ -8,7 +8,8 @@ import { Character } from '../components/Character'
 import { Stage } from '../components/Stage'
 import { cue } from '../components/cast'
 import { say } from '../speech/phonics'
-import { stopSpeaking, warmUp } from '../speech/tts'
+import { readable } from '../speech/spoken'
+import { deviceVoiceState, stopSpeaking, warmUp } from '../speech/tts'
 import { sfx } from '../speech/sfx'
 import { title, world, worlds, generate } from './curriculum'
 import {
@@ -31,16 +32,7 @@ import './math.css'
 
 const narrate = (text: string) => {
   stopSpeaking()
-  void say(
-    text
-      .replace(/\?(?=\s*[+×=/])/g, 'which number')
-      .replaceAll('×', ' times ')
-      .replaceAll('÷', ' divided by ')
-      .replaceAll('−', ' minus ')
-      .replaceAll('+', ' plus ')
-      .replaceAll('=', ' equals ')
-      .replaceAll('/', ' over '),
-  )
+  void say(readable(text))
 }
 type ScreenName = 'course' | 'home' | 'run' | 'summary' | 'world' | 'lab' | 'replace'
 type Mission = { mode: Mode; focus: string }
@@ -408,9 +400,11 @@ function Puzzle({
       <progress aria-label="Mission progress" value={index} max={run.limit} />
       <div className="math-card">
         <h2>{text}</h2>
-        <button className="tile" onClick={() => narrate(text)}>
-          🔊 Hear again
-        </button>
+        {(gradeOf(id) < READS_ALONE || deviceVoiceState() !== 'silent') && (
+          <button className="tile" onClick={() => narrate(text)}>
+            🔊 Hear again
+          </button>
+        )}
         {(diagram || hint) && q.model && <Model q={q} submit={(value) => send(value)} />}
         {hint && <p className="math-hint">{(status(m, id).trap && correction(id)) || q.hint}</p>}
         {hint && !test && (
