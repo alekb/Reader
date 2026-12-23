@@ -173,8 +173,8 @@ export function Home() {
           <span className="text-xs font-extrabold">Looks</span>
         </button>
         <button onClick={() => nav('/stickers')} className="tile flex-col py-3">
-          <span className="text-3xl">{eggReady ? '🥚' : '📒'}</span>
-          <span className="text-xs font-extrabold">Stickers</span>
+          <span className="text-3xl">{eggReady ? '🥚' : '🌈'}</span>
+          <span className="text-xs font-extrabold">Buddy World</span>
         </button>
         <button onClick={() => nav('/alphabet')} className="tile flex-col py-3">
           <span className="text-3xl">🔤</span>

@@ -58,7 +58,6 @@ const trickyMod = await server.ssrLoadModule('/src/content/trickyWords.ts')
 const sentencesMod = await server.ssrLoadModule('/src/content/sentences.ts')
 const charsMod = await server.ssrLoadModule('/src/content/characters.ts')
 const partsMod = await server.ssrLoadModule('/src/content/parts.ts')
-const stickersMod = await server.ssrLoadModule('/src/content/stickers.ts')
 const lessonMod = await server.ssrLoadModule('/src/engine/lessonBuilder.ts')
 const nonsenseMod = await server.ssrLoadModule('/src/engine/nonsense.ts')
 const { phrases: SPOKEN_PHRASES, words: SPOKEN_WORDS } = (await server.ssrLoadModule('/src/speech/clipList.ts')).clipList()
@@ -70,7 +69,6 @@ const { TRICKY_WORDS } = trickyMod
 const { SENTENCES } = sentencesMod
 const { CHARACTERS } = charsMod
 const { PARTS, PAINTS, TRICKS, levelName } = partsMod
-const { STICKERS } = stickersMod
 
 /** American English IPA for each GPC, and how to synthesize it. */
 const IPA = {
@@ -123,7 +121,6 @@ function collectPhrases() {
   for (const p of PARTS) set.add(p.name)
   for (const p of PAINTS) set.add(p.name)
   for (const t of TRICKS) set.add(t.line)
-  for (const st of STICKERS) set.add(`A ${st.name} sticker!`)
   for (const p of PARTS.filter((x) => x.slot === 'skin')) set.add(`You won the ${p.name} skin!`)
   for (let n = 2; n <= 30; n++) set.add(`Level ${n}, ${levelName(n)}!`)
   for (const p of ['Level up!', 'You unlocked something new!', 'A surprise egg! Tap it to hatch it.']) set.add(p)

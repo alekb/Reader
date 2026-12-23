@@ -7,7 +7,7 @@ import { Character } from '../components/Character'
 import { friendOf, type Act } from '../components/cast'
 import { Confetti, Screen } from '../components/ui'
 import { useProgress } from '../store/progressStore'
-import { say } from '../speech/phonics'
+import { say, speakWord } from '../speech/phonics'
 import { sfx } from '../speech/sfx'
 import { stopSpeaking } from '../speech/tts'
 
@@ -63,7 +63,7 @@ export function SessionComplete() {
     setEggGone(true)
     if (id) {
       setHatched(id)
-      say(`A ${STICKER_BY_ID[id]?.name ?? 'sticker'} sticker!`)
+      void speakWord(STICKER_BY_ID[id].name)
     }
   }
 
@@ -103,10 +103,10 @@ export function SessionComplete() {
       )}
       {hatched && (
         <button onClick={() => nav('/stickers')} className="tile w-full flex-col gap-1 p-4">
-          <div className="text-sm font-bold uppercase text-ink/50">New sticker!</div>
+          <div className="text-sm font-bold uppercase text-ink/50">New in Buddy World!</div>
           <div className="prize-sticker animate-hatch text-7xl">{STICKER_BY_ID[hatched]?.emoji}</div>
           <div className="text-2xl font-extrabold">{STICKER_BY_ID[hatched]?.name}</div>
-          <div className="text-xs font-bold text-grape">{progress.stickers.length} in your sticker book</div>
+          <div className="text-xs font-bold text-grape">Your buddy is waiting. Tap to play! ▶</div>
         </button>
       )}
 

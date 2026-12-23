@@ -8,6 +8,7 @@
  */
 import { gradeOf, READS_ALONE } from '../math/course'
 import { generate, skills, transfer } from '../math/curriculum'
+import { STICKERS } from '../content/stickers'
 import { books, littleBooks } from '../tutor/books'
 import { NUMBER_WORDS, readable, spokenWords } from './spoken'
 
@@ -39,5 +40,7 @@ export function clipList(): { phrases: string[]; words: string[] } {
     for (const t of [...(spoken.size <= MOST_VERSIONS ? spoken : []), ...[...hints].map(readable)]) phrases.add(t)
   }
   for (const b of [...books, ...littleBooks]) learn([...b.pages, b.question, b.answer, b.other].join(' '))
+  // Named when tapped, so each needs a clip of its own ("ice cream").
+  for (const s of STICKERS) words.add(s.name.toLowerCase())
   return { phrases: [...phrases], words: [...words] }
 }

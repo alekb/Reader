@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { levelFor } from '../content/parts'
+import { companions } from '../content/stickerWorld'
 import { useProgress } from '../store/progressStore'
 import { sfx } from '../speech/sfx'
 import { Character, type Mood } from './Character'
@@ -76,6 +77,9 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
   const [act, setAct] = useState<{ name: Act }>()
   const [friendAct, setFriendAct] = useState<{ name: Act }>()
   const [hop, setHop] = useState({ id: 0, kind: '' })
+  // Stickers from the child's world come along, and join in when an answer is right.
+  const pals = companions(p)
+  const [joy, setJoy] = useState(0)
   const [shout, setShout] = useState({ id: 0, text: '' })
   const [spot, setSpot] = useState({ at: Math.min(1, reached / total), facing: 0 })
   const spotRef = useRef(spot.at)
@@ -102,6 +106,7 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
       }
       if (kind === 'right') {
         play('cheer', 'cheer')
+        setJoy((n) => n + 1)
         leap('hop')
         cheerOn(['🎉', '⭐', '👏', '💜'][Math.floor(Math.random() * 4)])
       } else if (kind === 'wrong') {
@@ -183,6 +188,15 @@ export function Stage({ title, count, scene, total, reached, turn, prop, ground,
           {text}
         </div>
       )}
+      <div className="stage-pals" aria-hidden="true">
+        {pals.map((s, i) => (
+          <span key={s.id} className={s.play === 'fly' || s.play === 'sky' ? 'aloft' : ''} style={{ '--slot': i, '--grow': Math.min(2.4, Math.max(0.85, s.size / 14)), zIndex: 100 - s.size } as React.CSSProperties}>
+            <b key={joy} className={joy ? 'play-' + s.play : ''}>
+              {s.emoji}
+            </b>
+          </span>
+        ))}
+      </div>
       <div className="stage-ground" aria-hidden="true">
         {ground ?? (total <= 12 && prop ? (
           Array.from({ length: total }, (_, i) => (
