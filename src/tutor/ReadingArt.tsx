@@ -203,7 +203,7 @@ const art: Record<ReadingTopic, (s: number) => ReactNode> = {
   ),
   prefix: (s) => (
     <>
-      {s < 2 && pic(s ? '☹️' : '🙂')}
+      {s === 1 && pic('☹️')}
       {s > 1 && pic('🔁')}
       <Word key={s > 1 ? 'redo' : 'unhappy'} tiles={s > 1 ? [['re', ORANGE], ['do']] : [['un', ORANGE], ['happy']]} />
       {note(s > 1 ? 'do again' : 'not happy', 160, 18, s > 0)}

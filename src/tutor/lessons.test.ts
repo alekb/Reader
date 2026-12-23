@@ -66,7 +66,7 @@ describe('reading questions', () => {
       const skills = [...new Set(first.map((c) => c.skill))]
       expect(first).toHaveLength(12)
       expect(skills).toEqual([...new Set(deck.map((c) => c.skill))].slice(0, 4))
-      // Next time: the skills not met yet, except for one that was missed.
+      // Next time: the one that was missed, then the skills not met yet.
       let p = child()
       for (const c of first) p = track(p, c.skill, c.skill === 'Irregular spelling' ? c.choices[0] : c.prompt, c !== first[0])
       const then = [...new Set(sitting(p, deck).map((c) => c.skill))]
@@ -75,10 +75,33 @@ describe('reading questions', () => {
       expect(sitting(p, deck)[0]).toEqual(first[0])
     }
   })
+  it('comes round to every skill, whatever the child does', () => {
+    for (const deck of decks)
+      for (const [right, hints] of [[true, 0], [true, 1], [false, 0], [false, 1]] as const) {
+        const all = new Set(deck.map((c) => c.skill))
+        const seen = Object.fromEntries([...all].map((s) => [s, 0]))
+        let p = child()
+        // Books are saved under Sequencing too.
+        for (let i = 0; i < 25; i++) p = track(p, 'Sequencing', 'Book ' + i, true, 0, 0, '', i)
+        for (let n = 0; n < 24; n++) {
+          const cards = sitting(p, deck)
+          for (const s of new Set(cards.map((c) => c.skill))) seen[s]++
+          cards.forEach((c, i) => (p = track(p, c.skill, c.skill === 'Irregular spelling' ? c.choices[0] : c.prompt, right, hints, 0, '', 1000 * (n + 1) + i)))
+        }
+        const fair = (24 * 4) / all.size
+        for (const [skill, times] of Object.entries(seen)) {
+          expect(times, skill).toBeGreaterThanOrEqual(fair * 0.5)
+          expect(times, skill).toBeLessThanOrEqual(fair * 2)
+        }
+      }
+  })
   it('has a recording of everything it says', () => {
     const missing = new Set<string>()
     for (const line of [...all.flatMap(([, l]) => l.lines), ...[...ears, ...advanced, ...placement].flatMap((c) => (c.skill === 'oral' ? [c.why] : [c.prompt, c.why]))])
-      for (const { text } of pieces(line)) if (text && !(text in male.phrases)) missing.add(text)
+      for (const { text, sound } of pieces(line)) {
+        if (text && !(text in male.phrases)) missing.add(text)
+        if (sound && !(sound in male.sounds)) missing.add(sound)
+      }
     for (const c of ears) for (const w of c.choices) if (!(w in male.words)) missing.add(w)
     expect([...missing]).toEqual([])
   })

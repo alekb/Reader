@@ -36,7 +36,7 @@ export function ShortLesson({ title, lines, art, show, speak, again, done }: Pro
         </button>
       </div>
       {art(scene)}
-      <p className="lesson-line" aria-live="polite">
+      <p className="lesson-line" aria-live={speak ? undefined : 'polite'}>
         <span>{show(text)}</span>
       </p>
       <div className="lesson-dots" role="img" aria-label={'Step ' + (scene + 1) + ' of ' + lines.length}>

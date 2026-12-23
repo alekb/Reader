@@ -1,7 +1,6 @@
 import { GPC_BY_ID } from '../content/gpcs'
 import type { Progress } from '../engine/types'
 import { shuffle } from '../engine/lessonBuilder'
-import { priority } from './learning'
 
 /** The first choice is the right one. Progress is saved under skill and prompt: do not reword a prompt. [s] in `why` is a pure sound. */
 export type Card = { skill: string; prompt: string; choices: string[]; why: string; sound?: string; audio?: boolean }
@@ -207,28 +206,35 @@ export const advanced = [
     'Sequencing',
     ['We dug a hole, planted a seed, then watered it. What came second?', 'Planting|Watering|Digging', 'Follow the actions in order.'],
     ['First we mixed the batter. Then we baked it. Last, we ate the cake. What came last?', 'Eating|Baking|Mixing', 'Look for the word last.'],
-    ['Eli read a story after he brushed his teeth. What did Eli do first?', 'Brushed his teeth|Read a story|Went to sleep', 'The word after tells you the story came later.'],
+    ['Eli looked at a book after he brushed his teeth. What did Eli do first?', 'Brushed his teeth|Looked at a book|Went to sleep', 'The word after tells you the book came later.'],
     ['Put on your socks before your shoes. What goes on first?', 'Socks|Shoes|A hat', 'The word before tells you what goes first.'],
   ),
 ]
 
 /**
  * One sitting: a few skills, with their questions side by side so each can start
- * with its lesson. At most two skills the child found hard, then the ones practiced least.
+ * with its lesson. Up to two skills with a question missed last time, taking turns,
+ * then the ones practiced least. Hearing a question again does not make it hard.
  */
 export function sitting(p: Progress, cards: Card[], skills = 4, each = 3): Card[] {
-  const events = p.tutor?.events ?? []
-  const tried = (c: Partial<Card>) => events.filter((e) => e.skill === c.skill && (!c.prompt || e.item === c.prompt || e.item === c.choices?.[0])).length
-  const need = (c: Card) => Math.max(priority(p, c.skill, c.prompt), priority(p, c.skill, c.choices[0]))
+  const done = new Map(
+    cards.map((c) => {
+      // Other parts of the app save under some of these skills too: only this deck's own questions count.
+      const own = p.tutor?.events.filter((e) => e.skill === c.skill && (e.item === c.prompt || e.item === c.choices[0])) ?? []
+      const last = own.at(-1)
+      return [c, { times: own.length, at: last?.at ?? 0, missed: !!last && !last.correct }]
+    }),
+  )
   const all = [...new Set(cards.map((c) => c.skill))].map((skill) => {
     const own = cards.filter((c) => c.skill === skill)
-    return { own, need: Math.max(...own.map(need)), tried: tried({ skill }) }
+    const past = own.map((c) => done.get(c)!)
+    return { own, missed: past.some((d) => d.missed), times: past.reduce((n, d) => n + d.times, 0), at: Math.max(...past.map((d) => d.at)) }
   })
-  const hard = all.filter((s) => s.need > 0).sort((a, b) => b.need - a.need).slice(0, 2)
-  const rest = all.filter((s) => !hard.includes(s)).sort((a, b) => a.tried - b.tried)
+  const hard = all.filter((s) => s.missed).sort((a, b) => a.at - b.at).slice(0, 2)
+  const rest = all.filter((s) => !hard.includes(s)).sort((a, b) => a.times - b.times || a.at - b.at)
   return [...hard, ...rest].slice(0, skills).flatMap(({ own }) =>
     shuffle(own)
-      .sort((a, b) => need(b) - need(a) || tried(a) - tried(b))
+      .sort((a, b) => Number(done.get(b)!.missed) - Number(done.get(a)!.missed) || done.get(a)!.times - done.get(b)!.times)
       .slice(0, each),
   )
 }

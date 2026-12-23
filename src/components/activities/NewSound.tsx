@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GPC_BY_ID, groupOf } from '../../content/gpcs'
 import { decodableWords } from '../../content/words'
 import { say, speakLetterName, speakSound, speakWord } from '../../speech/phonics'
-import { pause, stopSpeaking } from '../../speech/tts'
+import { currentGeneration, pause, stopSpeaking } from '../../speech/tts'
 import { sfx } from '../../speech/sfx'
 import { graphemeLabel } from '../ui'
 import { cue } from '../cast'
@@ -39,6 +39,7 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
     const p = useProgress.getState().progress
     return !!topic && !!p && firstTime(p, topic)
   })
+  const met = useRef(false)
   const single = gpc.grapheme.length === 1
   const label = graphemeLabel(gpc.id, gpc.grapheme)
   const texts = traceTexts(gpc)
@@ -46,25 +47,29 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
 
   const introduceSpeech = async () => {
     stopSpeaking()
-    if (single) {
-      await say('This is the letter', { pauseAfter: 100 })
-      await speakLetterName(gpc.grapheme)
-      await pause(250)
-      await say('It says', { pauseAfter: 100 })
-    } else if (isSplit) {
-      await say(`This is ${gpc.id[0]}, with a magic e at the end. Together they say`, { pauseAfter: 100 })
-    } else {
-      await say('These letters together say', { pauseAfter: 100 })
+    const steps = [
+      ...(single
+        ? [() => say('This is the letter', { pauseAfter: 100 }), () => speakLetterName(gpc.grapheme), () => pause(250), () => say('It says', { pauseAfter: 100 })]
+        : isSplit
+          ? [() => say(`This is ${gpc.id[0]}, with a magic e at the end. Together they say`, { pauseAfter: 100 })]
+          : [() => say('These letters together say', { pauseAfter: 100 })]),
+      () => speakSound(gpcId, { pauseAfter: 400 }),
+      () => speakSound(gpcId, { pauseAfter: 400 }),
+      () => say(`like ${gpc.keyword}.`, { pauseAfter: 200 }),
+      () => speakWord(gpc.keyword),
+    ]
+    // Whatever interrupts this also ends it, so the rest is not heard over a lesson or the next step.
+    const turn = currentGeneration()
+    for (const step of steps) {
+      if (turn !== currentGeneration()) return
+      await step()
     }
-    await speakSound(gpcId, { pauseAfter: 400 })
-    await speakSound(gpcId, { pauseAfter: 400 })
-    await say(`like ${gpc.keyword}.`, { pauseAfter: 200 })
-    await speakWord(gpc.keyword)
   }
 
   useEffect(() => {
     if (teaching) return
-    onIntroduced()
+    if (!met.current) onIntroduced()
+    met.current = true
     const t = setTimeout(introduceSpeech, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps

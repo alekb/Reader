@@ -35,7 +35,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const c = cards[i]
   const topic = test || !c ? undefined : lessonForSkill(c.skill)
   const [watching, watch] = useState(false)
-  const teaching = !!topic && !selected && (watching || firstTime(p, topic))
+  const teaching = !!topic && (watching || (!selected && firstTime(p, topic)))
   const ask = useCallback(() => {
     stopSpeaking()
     if (!c) return
@@ -69,10 +69,12 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
     )
   const good = c.choices[0]
   const identify = ['letterName', 'word', 'transfer', 'tricky', 'oral', 'Irregular spelling'].includes(c.skill)
+  // Words learned by heart are not sounded out.
+  const clue = (choice: string) => (c.skill === 'Irregular spelling' || (!identify && !c.sound && !test) ? '' : hintFor(good, choice))
   const item = c.sound ?? (identify ? good : c.prompt)
   function choose(choice: string, now: number, from: Element) {
     const right = choice === good
-    if (!selected) study(c.skill, item, right, help, now - at.current, hintFor(good, choice))
+    if (!selected) study(c.skill, item, right, help, now - at.current, clue(choice))
     if (test) {
       cue('give', from)
       const errors = right ? misses : misses + 1
@@ -131,7 +133,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
         >
           🔊 Hear again
         </button>
-        {topic && !selected && (
+        {topic && selected !== good && (
           <button
             className="tile flex-1"
             onClick={() => {
@@ -167,7 +169,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       )}
       {selected && (
         <p role="status">
-          {selected === good ? '✓ ' : identify || c.sound ? hintFor(good, selected) + ' ' : ''}
+          {selected === good ? '✓ ' : clue(selected) && clue(selected) + ' '}
           <SoundText text={c.why} />
         </p>
       )}

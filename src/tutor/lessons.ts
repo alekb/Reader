@@ -36,7 +36,7 @@ export const lessons = {
   compound: easy('Two words make one', 'Star is a word. Fish is a word.', 'Push them together. Starfish!', 'Both parts help you with the meaning.'),
   prefix: make('Word starters', 'A prefix goes at the start of a word.', 'Unhappy means not happy. The prefix changed the meaning.', 'Redo means do it again. This prefix means again.'),
   suffix: make('Word endings with a meaning', 'A suffix goes at the end of a word.', 'Careful means full of care.', 'Careless means without care.'),
-  roots: make('Word roots', 'Many words can grow from one old root.', 'This root means look.', 'Spectacles help you look. A spectator looks on.'),
+  roots: make('Word roots', 'Many words can grow from one old root.', 'The root spect means look.', 'Spectacles help you look. A spectator looks on.'),
   endings: make('Endings that tell you when', 'Today I help. Yesterday I helped.', 'Right now, I am helping.', 'Some words double the last letter first. Swim, swimming.', 'Some words drop the e first. Ride, riding.'),
   heart: make('Words to learn by heart', 'Here is the word what. Most of it sounds just right.', 'One letter is tricky. Learn that part by heart.', 'Say it, spell it, then write it.'),
   vocab: make('Be a word detective', 'Is a word new to you? Look at the words around it.', 'The enormous dog filled the whole sofa.', 'It filled the sofa, so enormous means very big.'),
