@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { Topic } from './lessons'
+import { units } from './course'
+import { spare, type Pictured, type Topic } from './lessons'
 import { SHAPES } from './shapes'
 
 /**
@@ -218,7 +219,19 @@ const tree = { cards: (list: (string | number)[], y: number, on: boolean, mark: 
   )) }
 const five = (i: number) => 90 + i * 30
 
-const art: Record<Topic, (s: number) => ReactNode> = {
+const graph = (s: number) => (
+    <>
+      {([['Blue', 4, BLUE], ['Orange', 6, ORANGE], ['Green', 2, GREEN]] as const).map(([name, n, fill], r) => (
+        <g key={name}>
+          <T x={36} y={32 + r * 42} size={15}>{name}</T>
+          {each(n, (i) => <Box key={i} x={85 + i * 28} y={32 + r * 42} w={27} h={30} fill={s === 1 && r === 0 ? GREY : fill} label={s === 2 && r === 0 ? i + 1 : undefined} delay={i * 0.08} />)}
+          <T x={270} y={32 + r * 42} on={s > 2 || (s === 1 && r > 0)} size={s === 1 ? 14 : 20}>{s === 1 ? (r === 1 ? 'most' : 'fewest') : n}</T>
+        </g>
+      ))}
+      <T x={150} y={152} on={s > 2}>4 + 6 + 2 = 12</T>
+    </>
+)
+const art: Record<Pictured, (s: number) => ReactNode> = {
   same: (s) =>
     each(6, (i) => {
       const star = i % 2 === 0
@@ -312,11 +325,11 @@ const art: Record<Topic, (s: number) => ReactNode> = {
   ),
   bigger: (s) => (
     <>
-      {[[4, 2], [3, 9]].map(([t, o], side) => (
+      {[[4, 2], s > 1 ? [4, 9] : [3, 9]].map(([t, o], side) => (
         <g key={side}>
           {each(t, (i) => rod('r' + i, { x: 30 + side * 150 + i * 16, y: 66 }, s === 1 ? (side ? GREY : GREEN) : BLUE))}
-          {each(o, (i) => unit('u' + i, { x: 102 + side * 134 + (i % 3) * 14, y: 120 - Math.floor(i / 3) * 14 }, s > 1 ? GREEN : ORANGE))}
-          <T x={75 + side * 150} y={150} size={26} fill={s === 1 && !side ? GREEN : INK}>{s > 1 ? (side ? '49' : '42') : t + '' + o}</T>
+          {each(o, (i) => unit('u' + i, { x: 102 + side * (s > 1 ? 144 : 134) + (i % 3) * 14, y: 120 - Math.floor(i / 3) * 14 }, s > 1 ? GREEN : ORANGE))}
+          <T x={75 + side * 150} y={150} size={26} fill={s === 1 && !side ? GREEN : INK}>{t + '' + o}</T>
         </g>
       ))}
     </>
@@ -341,9 +354,10 @@ const art: Record<Topic, (s: number) => ReactNode> = {
           <T x={75 + i * 75} y={42} size={13}>{name}</T>
         </g>
       ))}
-      <T x={s ? 150 : 225} y={90} size={38} fill={BLUE}>6</T>
+      <T x={225 - s * 75} y={90} size={38} fill={BLUE}>6</T>
       <T x={225} y={90} size={38} on={s > 0} delay={0.5}>0</T>
-      <T x={150} y={148} size={18}>{s ? '6 × 10 = 60' : '10 ones = 1 ten'}</T>
+      <T x={150} y={90} size={38} on={s > 1} delay={0.5}>0</T>
+      <T x={150} y={148} size={18}>{['10 ones = 1 ten', '6 × 10 = 60', '6 × 100 = 600'][s]}</T>
     </>
   ),
   round: (s) => {
@@ -462,7 +476,7 @@ const art: Record<Topic, (s: number) => ReactNode> = {
 
   rows: (s) => (
     <>
-      <g className="scene-move" style={{ transform: s > 1 ? 'translate(150px,68px) rotate(90deg)' : 'translate(150px,68px)' }}>
+      <g className="scene-move" style={{ transform: s > 1 ? 'translate(150px,68px) rotate(90deg) scale(0.88)' : 'translate(150px,68px)' }}>
         {each(3, (r) => each(4, (c) => <Dot key={r + '-' + c} x={(c - 1.5) * 34} y={(r - 1) * 34} r={13} fill={[BLUE, ORANGE, GREEN][r]} delay={s ? 0 : r * 0.3} />))}
       </g>
       {each(3, (r) => <T key={r} x={245} y={34 + r * 34} on={s === 1} delay={r * 0.4}>{4 * (r + 1)}</T>)}
@@ -558,12 +572,12 @@ const art: Record<Topic, (s: number) => ReactNode> = {
   ),
   fracadd: (s) => (
     <>
-      {parts(6, 30, 60, 240, (i) => (i < 2 ? BLUE : i < 5 ? ORANGE : PALE), true, 44)}
-      <F x={65} y={118} a={2} b={6} />
-      <T x={95} y={118}>+</T>
+      {parts(6, 30, 60, 240, (i) => (i < 2 ? BLUE : i < 5 && s < 3 ? ORANGE : PALE), true, 44)}
+      <F x={65} y={118} a={s > 2 ? 5 : 2} b={6} />
+      <T x={95} y={118}>{s > 2 ? '−' : '+'}</T>
       <F x={125} y={118} a={3} b={6} />
       <T x={160} y={118}>=</T>
-      <F x={200} y={118} a={s > 0 ? 5 : '?'} b={s > 1 ? 6 : '?'} fill={BLUE} />
+      <F x={200} y={118} a={s > 2 ? 2 : s ? 5 : '?'} b={s > 1 ? 6 : '?'} fill={BLUE} />
     </>
   ),
   mixed: (s) => (
@@ -749,7 +763,7 @@ const art: Record<Topic, (s: number) => ReactNode> = {
     <>
       <Emoji x={36} y={60} size={46}>🚲</Emoji>
       <Box x={160} y={60} w={180} h={38} fill={BLUE} label="$200" />
-      <Box x={261} y={60} w={18} h={38} fill={ORANGE} on={s > 0} />
+      <Box x={256} y={60} w={9} h={38} fill={ORANGE} on={s > 0} />
       <T x={261} y={28} size={17} on={s > 0}>$10</T>
       <T x={150} y={130} size={26} on={s > 1}>200 + 10 = 210</T>
     </>
@@ -764,6 +778,7 @@ const art: Record<Topic, (s: number) => ReactNode> = {
     </>
   ),
 
+  names: (s) => art.flat([2, 0, 1][s]),
   flat: (s) => (
     <>
       <Poly sides={3} x={150} y={92} r={62} on={s === 0} />
@@ -934,9 +949,9 @@ const art: Record<Topic, (s: number) => ReactNode> = {
     ),
   around: (s) => (
     <>
-      <circle cx="80" cy="70" r="45" fill="#eef2ff" stroke={BLUE} strokeWidth="4" />
-      <L d="M80 70 H125" stroke={ORANGE} width={5} />
-      <L d="M80 70 H35" stroke={ORANGE} width={5} on={s > 0} />
+      <circle cx="80" cy="70" r="36" fill="#eef2ff" stroke={BLUE} strokeWidth="4" />
+      <L d="M80 70 H116" stroke={ORANGE} width={5} />
+      <L d="M80 70 H44" stroke={ORANGE} width={5} on={s > 0} />
       <circle cx="80" cy="70" r="4" fill={INK} />
       {each(3, (i) => <Box key={i} x={45 + i * 72} y={145} w={72} h={10} fill={i % 2 ? '#ffb98c' : ORANGE} on={s > 1} delay={i * 0.35} />)}
       <Box x={230} y={145} w={10} h={10} fill={GREEN} on={s > 1} delay={1.1} />
@@ -965,44 +980,6 @@ const art: Record<Topic, (s: number) => ReactNode> = {
       {each(5, (i) => <T key={i} x={65 + i * 40} y={80} on={s > 0} delay={i * 0.3} size={18}>{i + 1}</T>)}
       {each(4, (i) => <L key={i} d={`M${85 + i * 40} 38 V62`} stroke="#fff" on={s > 0} delay={i * 0.3} />)}
       <T x={266} y={50} on={s > 1} size={24}>5</T>
-    </>
-  ),
-  weeks: (s) => (
-    <>
-      {each(3, (r) => each(7, (c) => <Box key={r + '-' + c} x={45 + c * 28} y={38 + r * 34} w={26} h={26} fill={[BLUE, ORANGE, GREEN][r]} on={r === 0 || s > 0} delay={r * 0.4} />))}
-      {each(3, (r) => <T key={r} x={258} y={38 + r * 34} on={r === 0 || s > 0} delay={r * 0.4}>{s > 1 ? r + 1 : 7 * (r + 1)}</T>)}
-      <T x={150} y={148}>{['1 week = 7 days', '3 weeks = 21 days', '21 days = 3 weeks'][s]}</T>
-    </>
-  ),
-  trade: (s) => (
-    <>
-      {s === 0 ? (
-        <>
-          <Coin cents={10} x={100} y={70} size={2} />
-          <Coin cents={5} x={200} y={70} size={2} />
-        </>
-      ) : (
-        each(4, (i) => (
-          <g key={i}>
-            <Coin cents={10} x={55 + i * 63} y={60} size={1.5} delay={i * 0.35} />
-            <T x={55 + i * 63} y={106} delay={i * 0.35}>{s > 1 ? i + 1 : 10 * (i + 1)}</T>
-          </g>
-        ))
-      )}
-      <T x={150} y={148} on={s > 0}>{s > 1 ? '40¢ = 4 dimes' : '4 dimes = 40¢'}</T>
-    </>
-  ),
-  convert: (s) => (
-    <>
-      {each(3, (g) => <Box key={g} x={60 + g * 90} y={55} w={88} h={40} fill={[BLUE, ORANGE, GREEN][g]} label="12" dark={g === 1} on={g === 0 || s > 0} delay={g * 0.35} />)}
-      <T x={150} y={118} size={24}>{['1 foot = 12 inches', '3 × 12 = 36 inches', '36 ÷ 12 = 3 feet'][s]}</T>
-    </>
-  ),
-  combine: (s) => (
-    <>
-      {each(3, (g) => <Box key={g} x={48 + g * 72} y={55} w={70} h={40} fill={BLUE} label={s ? '12' : '1 ft'} />)}
-      <Box x={244} y={55} w={32} h={40} fill={ORANGE} label="5" dark />
-      <T x={150} y={118} size={24}>{['3 feet 5 inches', '3 × 12 = 36', '36 + 5 = 41 inches'][s]}</T>
     </>
   ),
   perimeter: (s) => (
@@ -1213,18 +1190,8 @@ const art: Record<Topic, (s: number) => ReactNode> = {
     </>
   ),
 
-  graph: (s) => (
-    <>
-      {([['Blue', 4, BLUE], ['Orange', 6, ORANGE], ['Green', 2, GREEN]] as const).map(([name, n, fill], r) => (
-        <g key={name}>
-          <T x={36} y={32 + r * 42} size={15}>{name}</T>
-          {each(n, (i) => <Box key={i} x={85 + i * 28} y={32 + r * 42} w={27} h={30} fill={s === 1 && r === 0 ? GREY : fill} label={s === 2 && r === 0 ? i + 1 : undefined} delay={i * 0.08} />)}
-          <T x={270} y={32 + r * 42} on={s > 2 || (s === 1 && r > 0)} size={s === 1 ? 14 : 20}>{s === 1 ? (r === 1 ? 'most' : 'fewest') : n}</T>
-        </g>
-      ))}
-      <T x={150} y={152} on={s > 2}>4 + 6 + 2 = 12</T>
-    </>
-  ),
+  votes: (s) => graph(s),
+  graph: (s) => graph([0, 2, 3][s]),
   picturegraph: (s) => (
     <>
       <T x={150} y={26} size={20}>★ = 5 books</T>
@@ -1595,10 +1562,36 @@ const art: Record<Topic, (s: number) => ReactNode> = {
   ),
 }
 
+/** One or two big units above what they are made of. */
+function Units({ unit, s }: { unit: string; s: number }) {
+  const { one, many, small, smalls, size } = units[unit],
+    extra = spare(size),
+    coin = { dime: 10, nickel: 5, quarter: 25 }[unit]
+  return (
+    <>
+      {each(2, (i) => (
+        <g key={i}>
+          {coin ? (
+            <Coin cents={coin} x={i ? 180 : s ? 68 : 150} y={42} size={1.5} on={!i || s > 0} />
+          ) : (
+            <Box x={i ? 180 : s ? 68 : 150} y={42} w={106} h={42} fill={BLUE} label="" on={!i || s > 0} />
+          )}
+          {!coin && <T x={i ? 180 : s ? 68 : 150} y={42} size={one.length > 8 ? 14 : 17} fill="#fff" on={!i || s > 0}>{'1 ' + one}</T>}
+          <Box x={i ? 180 : s ? 68 : 150} y={92} w={106} h={30} fill={ORANGE} label={size} dark on={!i || s > 0} delay={0.3} />
+        </g>
+      ))}
+      <Box x={262} y={92} w={44} h={30} fill={GREEN} label={extra} on={s > 2} delay={0.3} />
+      <T x={264} y={67} size={smalls.length > 9 ? 10 : 12} on={s > 2}>{extra === 1 ? small : smalls}</T>
+      <T x={150} y={142} size={18}>
+        {[`1 ${one} = ${size} ${smalls}`, `${size} + ${size} = ${2 * size} ${smalls}`, `${2 * size} ${smalls} = 2 ${many}`, `${2 * size} + ${extra} = ${2 * size + extra} ${smalls}`][s]}
+      </T>
+    </>
+  )
+}
 export function LessonArt({ topic, scene }: { topic: Topic; scene: number }) {
   return (
     <svg viewBox="0 0 300 170" className="lesson-art" aria-hidden="true">
-      {art[topic](scene)}
+      {topic.startsWith('unit-') ? <Units unit={topic.slice(5)} s={scene} /> : art[topic as Pictured](scene)}
     </svg>
   )
 }

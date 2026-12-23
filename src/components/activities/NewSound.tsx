@@ -8,7 +8,7 @@ import { graphemeLabel } from '../ui'
 import { cue } from '../cast'
 import { Mascot } from '../Stage'
 import { ChoiceQuiz, sample, shuffleArr } from './ChoiceQuiz'
-import { pickSoundDistractors } from './common'
+import { pickSoundDistractors, soundsAlike } from './common'
 import type { ActivityProps } from './common'
 import { LetterTrace } from './LetterTrace'
 import { traceTexts } from '../../content/graphemes'
@@ -70,7 +70,9 @@ export function NewSound({ gpcId, knownGpcIds, onIntroduced, onWritten, onResult
   const wordQuestion = useMemo(() => {
     const words = decodableWords([...knownGpcIds, gpcId], groupOf(gpcId)!.id >= 13)
     const withIt = words.filter((w) => w.gpcs.includes(gpcId))
-    const without = words.filter((w) => !w.gpcs.includes(gpcId) && !w.word.includes(gpc.grapheme))
+    const others = words.filter((w) => !w.gpcs.includes(gpcId) && !w.word.includes(gpc.grapheme))
+    // The question is heard, so a word with the same sound in another spelling ("cat" for jumped) would be right too.
+    const without = others.filter((w) => !w.gpcs.some((g) => soundsAlike(g, gpcId)))
     if (withIt.length < 1 || without.length < 2) return null
     const target = sample(withIt, 1)[0]
     const options = shuffleArr([target, ...sample(without, 2)]).map((w) => ({ id: w.word, label: <span className="font-letter text-4xl">{w.word}</span> }))

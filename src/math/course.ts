@@ -317,7 +317,9 @@ for (let f = 1; f <= 12; f++) {
 const names = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands', 'millions', 'tenths', 'hundredths', 'thousandths']
 for (let i = 0; i < names.length; i++) {
   const g = [2, 2, 3, 4, 5, 5, 5, 5, 5, 6][i],
-    area = i < 7 ? 'place' : 'decimal'
+    area = i < 7 ? 'place' : 'decimal',
+    // Up to hundreds, before a child multiplies.
+    early = i < 3
   for (const mode of ['digit', 'value', 'build', 'shift', 'round'] as const) {
     // Tenths and hundredths share a goal.
     if (i === 8 || (i === 9 && mode === 'shift')) replaces('decimal-' + mode + 7, 'decimal-' + mode + i)
@@ -331,12 +333,16 @@ for (let i = 0; i < names.length; i++) {
     }[mode]
     add(
       area,
-      mode === 'round' ? Math.max(g, i > 6 || i === 0 ? 6 : i > 2 ? 5 : 4) : Math.max(g, mode === 'shift' ? 5 : g),
+      mode === 'round' ? Math.max(g, i > 6 || i === 0 ? 6 : i > 2 ? 5 : 4) : mode === 'shift' || (mode === 'build' && !early) ? Math.max(g, 5) : g,
       mode + i,
       action + ' · ' + (i === 7 ? 'tenths and hundredths' : names[i]),
       mode === 'round'
         ? 'Look one place to the right. Five or more rounds up.'
-        : 'Each place is worth ten of the place to its right. Multiply the digit by its unit.',
+        : early && mode !== 'shift'
+          ? mode === 'build'
+            ? 'Ten ones make a ten.' + (i > 1 ? ' Ten tens make a hundred.' : '')
+            : 'The last digit is the ones. The tens come before it.' + (i > 1 ? ' Then the hundreds.' : '')
+          : 'Each place is worth ten of the place to its right. Multiply the digit by its unit.',
       (n, s) => {
         const at = i === 7 ? n(7, 8) : i,
           label = names[at],
@@ -365,7 +371,17 @@ for (let i = 0; i < names.length; i++) {
             'thousandth',
           ][at],
           prefix = s ? 'A sign says ' + y + '. ' : 'Look at ' + y + '. '
-        const why = digit + ' × ' + v + ' = ' + fmt(digit * unit)
+        const why = early ? 'The ' + digit + ' is in the ' + label + ' place. It is worth ' + digit * unit + '.' : digit + ' × ' + v + ' = ' + fmt(digit * unit)
+        if (early && mode === 'build') {
+          const made = i === 1 ? top * 10 : i ? digit * 100 + top * 10 + t : top * 10 + digit
+          return [
+            'What number is ' + (i === 1 ? many(top, 'ten') : i ? many(digit, 'hundred') + ', ' + many(top, 'ten') + ' and ' + many(t, 'one') : many(top, 'ten') + ' and ' + many(digit, 'one')) + '?',
+            made,
+            i === 1 ? 'Count by tens, ' + top + ' times.' : i ? digit * 100 + ' + ' + top * 10 + ' + ' + t + ' = ' + made + '.' : top * 10 + ' + ' + digit + ' = ' + made + '.',
+            // Adding the digits, swapping them, or a zero too many.
+            i === 1 ? [top, top + 10, top * 100] : i ? [digit + top + t, digit * 100 + t * 10 + top, digit * 1000 + top * 10 + t] : [top + digit, digit * 10 + top, top * 100 + digit],
+          ]
+        }
         if (mode === 'round')
           return [
             s ? 'What is ' + y + ' rounded to the nearest ' + name + '?' : 'Round ' + y + ' to the nearest ' + name + '.',
@@ -688,20 +704,25 @@ const conversions: [string, string, string, number, number][] = [
 ]
 /** Ids keep the first spelling: progress is saved under them. */
 const spelled = (unit: string) => unit.replace('metre', 'meter').replace('litre', 'liter')
+/** What one unit is made of, for its lesson. */
+export const units: Record<string, { one: string; many: string; small: string; smalls: string; size: number }> = {}
 const plural = (unit: string) => (unit === 'foot' ? 'feet' : unit === 'inch' ? 'inches' : unit + 's')
 for (const [area, unit, small, k, g] of conversions) {
   const l = plural(spelled(unit)),
     r = plural(spelled(small)),
-    rule = 'One ' + spelled(unit) + ' equals ' + k + ' ' + r + '. '
+    rule = 'One ' + spelled(unit) + ' equals ' + k + ' ' + r + '. ',
+    // Small amounts while a child still adds the groups up.
+    most = g < 3 ? 5 : g < 4 && k !== 100 ? 4 : 9
+  units[unit] = { one: spelled(unit), many: l, small: spelled(small), smalls: r, size: k }
   for (const dir of ['to', 'from', 'mixed']) {
     add(
       area,
       g + (dir === 'mixed' ? 1 : 0),
       unit + dir,
       dir === 'mixed' ? 'Combine ' + l + ' and ' + r : dir === 'to' ? l + ' to ' + r : r + ' to ' + l,
-      rule + (dir === 'from' ? 'Divide into equal groups.' : 'Multiply first, then include any extra units.'),
+      rule + (dir === 'from' ? 'See how many groups fit.' : dir === 'to' ? 'Count that many for each ' + spelled(unit) + '.' : 'Change the ' + l + ' first. Then add the extra ' + r + '.'),
       (n, s) => {
-        const a = n(2, 9),
+        const a = n(2, most),
           b = dir === 'mixed' ? n(1, k - 1) : 0,
           v = a * k + b
         return [
@@ -713,7 +734,7 @@ for (const [area, unit, small, k, g] of conversions) {
               ? 'How many ' + r + ' are in ' + a + ' ' + l + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + '?'
               : a + ' ' + l + (b ? ' and ' + b + ' ' + (b === 1 ? spelled(small) : r) : '') + ' = ? ' + r,
           dir === 'from' ? a : v,
-          rule + a + ' × ' + k + (b ? ' + ' + b : '') + ' = ' + v,
+          rule + a + ' groups of ' + k + ' make ' + a * k + (b ? '. ' + b + ' more makes ' + v : '') + '.',
           // Using ten instead of the real number of units, or adding where it should multiply.
           dir === 'from' ? [a * 10, a + 1, v - k] : dir === 'to' ? [a * (k === 10 ? 100 : 10), a + k, v + k] : [a + b, v - b, a * 10 + b],
         ]

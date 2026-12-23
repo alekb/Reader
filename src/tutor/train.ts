@@ -16,12 +16,13 @@ export const train: [word: string, sounds: string[]][] = (
   .split(' ')
   .map((word) => [word, WORD_BY_TEXT[word].gpcs])
 
-/** One ride: words missed before come first, then ones not ridden yet. Short words lead. */
+/** One ride: words missed before come first, then ones not ridden yet. Short words lead, and are all a beginner gets. */
 export function ride(p: Progress | null, length: number): typeof train {
   const seen = (word: string) => p?.tutor?.events.filter((e) => e.skill === 'Segmentation' && e.item === word).length ?? 0
-  const rank = (word: string) => (p ? priority(p, 'Segmentation', word) : 0) * 10 - seen(word)
+  const beginner = (p?.tutor?.events.filter((e) => e.skill === 'Segmentation').length ?? 0) < 10
+  const rank = ([word, sounds]: (typeof train)[number]) => (p ? priority(p, 'Segmentation', word) : 0) * 10 - seen(word) - (beginner && sounds.length > 3 ? 0.5 : 0)
   return shuffleArr(train)
-    .sort((a, b) => rank(b[0]) - rank(a[0]))
+    .sort((a, b) => rank(b) - rank(a))
     .slice(0, length)
     .sort((a, b) => a[1].length - b[1].length)
 }

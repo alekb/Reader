@@ -5,13 +5,14 @@
  * A topic opens by itself the first time a child meets it, unless its puzzle
  * explains itself (`easy`). It can always be skipped, and opened again from a puzzle.
  */
+import { units } from './course'
 import type { MathData } from './engine'
 
 export type Lesson = { title: string; lines: string[]; easy?: boolean }
 const make = (title: string, ...lines: string[]): Lesson => ({ title, lines })
 const easy = (title: string, ...lines: string[]): Lesson => ({ title, lines, easy: true })
 
-export const lessons = {
+const pictured = {
   // Sorting, counting and number sense
   same: easy('Same and different', 'Look for the ones that are the same.', 'Put the same ones together.', 'Now you can count just one kind.'),
   oddone: easy('Which one does not belong', 'Say what each one is.', 'Three are animals. The apple does not belong.'),
@@ -26,7 +27,7 @@ export const lessons = {
   tenmore: make('Ten more, ten less', 'Here is 34. 3 tens and 4 ones.', 'Ten more adds one ten. 44.', 'Ten less takes one ten away. 24. The ones never change.'),
   bigger: make('Which number is greater?', '42 or 39? Look at the tens first.', '4 tens is more than 3 tens. So 42 is greater.', 'Are the tens the same? Then look at the ones.'),
   digits: make('Every digit has a place', 'Each digit has its own place.', 'The 4 is in the hundreds place. It is worth 400.', 'No tens? Write 0 there to keep the place.'),
-  shift: make('Ten times as much', 'Each place is worth 10 times the place on its right.', 'Times 10 moves every digit one place left. 6 becomes 60.'),
+  shift: make('Ten times as much', 'Each place is worth 10 times the place on its right.', 'Times 10 moves every digit one place left. 6 becomes 60.', 'Times 100 moves them two places. 6 becomes 600.'),
   round: make('Rounding', '38 is between 30 and 40.', 'It is closer to 40. So 38 rounds to 40.', 'Right in the middle? 35 rounds up to 40.'),
 
   // Adding and taking away
@@ -61,7 +62,7 @@ export const lessons = {
   fraccompare: make('Which fraction is greater?', 'Two pizzas, the same size. More cuts make smaller slices.', 'So 1/2 is more than 1/4.', 'Are the slices the same size? Then more slices is more.'),
   fracset: make('Part of a group', '2/3 of 12. Make 3 equal groups.', 'Each group is 1/3. That is 4.', 'Take 2 groups. 2/3 of 12 is 8.'),
   equivalent: make('Same amount, new name', 'Here is 1/2.', 'Cut every part in two. Now it is 2/4.', 'Same amount! Multiply or divide top and bottom by the same number.'),
-  fracadd: make('Same size pieces', '2/6 + 3/6. All the pieces are the same size.', 'So just add the tops. 2 + 3 = 5.', 'The bottom stays the same. The answer is 5/6.'),
+  fracadd: make('Same size pieces', '2/6 + 3/6. All the pieces are the same size.', 'So just add the tops. 2 + 3 = 5.', 'The bottom stays the same. The answer is 5/6.', 'Taking away works the same way. 5/6 − 3/6 = 2/6.'),
   mixed: make('Wholes and pieces', 'Here are 5 fourths.', '4 fourths fill 1 whole. 1 fourth is left.', 'Going back, 1 whole is 4 fourths. And 1 more makes 5/4.'),
   fractimes: make('A fraction, many times', '3 × 2/8 means 2/8, three times.', 'Count the pieces. 3 × 2 = 6.', 'The pieces did not change size. The answer is 6/8.'),
   fracfit: make('How many pieces fit?', '2 ÷ 1/3 asks how many thirds fit in 2.', 'Each whole holds 3 thirds.', '2 × 3 = 6. So 6 pieces fit.'),
@@ -77,7 +78,7 @@ export const lessons = {
   decmul: make('Multiply decimals', '1.2 × 3. Leave the point out for now.', '12 × 3 = 36.', 'Count the digits after the points in the question. There is 1, so the answer is 3.6.'),
   decdiv: make('Divide decimals', '3.6 ÷ 3. Think of 3.6 as 36 tenths.', '36 tenths ÷ 3 = 12 tenths.', '12 tenths is 1.2.'),
   ratio: make('Repeat the group', '2 red for every 3 blue. That is one group.', 'Repeat the group 3 times.', '6 red and 9 blue. 15 in all.', 'Find how many groups there are. Then multiply each part.'),
-  rate: make('Find the amount for one', '3 notebooks cost $12.', 'Share the cost equally. 12 ÷ 3 = 4.', 'One notebook costs $4.'),
+  rate: make('Find the amount for one', '3 notebooks cost $12.', 'Share the cost equally. 12 ÷ 3 = 4.', 'One notebook costs $4. That is 400 cents.'),
   mapscale: make('Reading a map', 'On this map, 1 cm means 5 km.', 'The towns are 4 cm apart.', '4 × 5 = 20. They are 20 km apart.'),
   percent: make('Out of 100', 'Percent means out of 100. This is 20%.', '1% of 300 is 300 ÷ 100 = 3.', 'So 20% of 300 is 20 × 3 = 60.'),
   percentwhole: make('From a part to the whole', '20% of a number is 60.', 'Find 1% first. 60 ÷ 20 = 3.', '100% is 3 × 100 = 300. That is the whole number.'),
@@ -86,6 +87,7 @@ export const lessons = {
   interest: make('Interest', 'You save $200. The bank pays you 5% each year.', '5% of 200 is 10. That is one year.', 'Two years earn 2 × 10 = 20 dollars.'),
 
   // Shapes and space
+  names: make('Shape names', 'A circle is round.', 'A triangle has 3 sides.', 'A square has 4 equal sides. A rectangle has 2 long and 2 short.'),
   flat: make('Flat shapes', 'Count the straight sides. 3 sides make a triangle.', 'A square has 4 equal sides. A rectangle has 2 long and 2 short.', 'A circle is round. It has no corners.', '5 sides make a pentagon. 6 sides make a hexagon.'),
   solid: make('Solid shapes', 'A flat shape is like a picture. A solid shape you can hold.', 'A sphere is like a ball. A cube is like a box.', 'A cylinder is like a can. A cone has one point.'),
   faces: make('Flat faces', 'A face is a flat side you can stand a shape on.', 'A cylinder has 2 flat faces. A cone has 1.', 'A cube has only flat faces. A sphere has none.'),
@@ -104,10 +106,6 @@ export const lessons = {
 
   // Measuring
   length: make('How long is it?', 'Line up the ends.', 'Count the units, with no gaps. 1, 2, 3, 4, 5.', 'Blue is 5 units long. Blue is longer.'),
-  weeks: make('Weeks and days', 'One week is 7 days.', '3 weeks? Count by sevens. 7, 14, 21 days.', 'Going back, see how many sevens fit. 21 days is 3 weeks.'),
-  trade: make('Trade coins for cents', 'A dime is 10 cents. A nickel is 5 cents.', '4 dimes? Count by tens. 10, 20, 30, 40 cents.', 'Going back, see how many tens fit. 40 cents is 4 dimes.'),
-  convert: make('Change units', '1 foot is 12 inches.', '3 feet is 3 groups of 12. So 3 × 12 = 36 inches.', 'Going back? Divide. 36 ÷ 12 = 3 feet.'),
-  combine: make('Two units into one', '3 feet and 5 inches. How many inches?', 'Change the feet first. 3 × 12 = 36.', 'Then add the rest. 36 + 5 = 41 inches.'),
   perimeter: make('All the way around', 'Perimeter is the walk all around the edge.', 'Add every side. 5 + 3 + 5 + 3 = 16.', 'Are all the sides the same? Multiply one side by how many there are.'),
   sideback: make('Find a side', 'This square is 16 all the way around.', '4 equal sides, so 16 ÷ 4 = 4 for each.', 'A rectangle? Halfway around is one long and one short side. 16 ÷ 2 = 8, and 8 − 3 = 5.'),
   area: make('Space inside', 'Area is how much space is inside.', 'Cover it with squares. 3 rows of 5.', 'So multiply length by width. 5 × 3 = 15 squares.'),
@@ -129,7 +127,8 @@ export const lessons = {
   profit: make('Profit', 'A toy costs $5 to make. You sell it for $9.', 'Profit is what is left. 9 − 5 = 4.', '3 toys? 3 × 4 = 12 dollars.'),
 
   // Data
-  graph: make('Read a graph', 'Each bar shows how many votes.', 'The longest bar got the most. The shortest got the fewest.', 'Count the blocks in a bar. Blue got 4 votes.', 'For all the votes, add the bars. 4 + 6 + 2 = 12.'),
+  votes: make('Most and fewest', 'Each bar shows how many votes.', 'The longest bar got the most. The shortest got the fewest.'),
+  graph: make('Read a graph', 'Each bar shows how many votes.', 'Count the blocks in a bar. Blue got 4 votes.', 'For all the votes, add the bars. 4 + 6 + 2 = 12.'),
   picturegraph: make('Picture graphs', 'Each star means 5 books.', 'Do not count by ones. Count by fives.', '4 stars. 5, 10, 15, 20 books.'),
   tally: make('Tally marks', 'Make one line for each thing.', 'The fifth line goes across. That is a group of 5.', 'Count by fives, then count the rest. 5, 10, 11, 12.'),
   frequency: easy('How many times?', 'How many times is 6 on the list?', 'Mark every 6.', 'Count the marks. 3 times.'),
@@ -177,18 +176,41 @@ export const lessons = {
   extra: make('What matters?', '4 bags of 3 shells, and 2 badges. How many shells?', 'Are we counting badges? No. Leave them out.', '4 × 3 = 12 shells.'),
   info: make('Do we know enough?', 'To find all the shells, we need to know two things.', 'How many bags there are, and how many are in each bag.', 'If one is missing, we cannot tell.'),
 } satisfies Record<string, Lesson>
-export type Topic = keyof typeof lessons
+export type Pictured = keyof typeof pictured
+export type Topic = Pictured | `unit-${string}`
+
+/** The most small units a mixed amount in a lesson needs: always less than one big unit. */
+export const spare = (size: number) => Math.min(5, Math.ceil(size / 2))
+/** Every unit has the same lesson with its own number: 1 hour is 60 minutes. */
+export const lessons: Record<Topic, Lesson> = {
+  ...pictured,
+  ...Object.fromEntries(
+    Object.entries(units).map(([id, { one, many, small, smalls, size }]) => {
+      const extra = spare(size)
+      return [
+        'unit-' + id,
+        make(
+          many[0].toUpperCase() + many.slice(1) + ' and ' + smalls,
+          `1 ${one} is ${size} ${smalls}.`,
+          `2 ${many} is ${size} + ${size} = ${2 * size} ${smalls}.`,
+          `Going back, see how many groups of ${size} fit. ${2 * size} ${smalls} is 2 ${many}.`,
+          `2 ${many} and ${extra} ${extra === 1 ? small : smalls} is ${2 * size} + ${extra} = ${2 * size + extra} ${smalls}.`,
+        ),
+      ]
+    }),
+  ),
+}
 
 /** Which topic teaches a goal. The first match wins. */
-const routes: [Topic, RegExp][] = [
+const routes: [Pictured, RegExp][] = [
   ['same', /^(match|sort|garden-(stars|circles|triangles|squares))$/],
   ['oddone', /^logic-kind$/],
   ['more', /^(compare|garden-(big|little)\d+)$/],
   ['conserve', /^conserve$/],
   ['count', /^(small|count|build|count-touch\d+)$/],
+  ['one', /^(order|number-(more|less)\d+|count-step-?1by1)$/],
   ['jumps', /^(skip|count-step.*)$/],
   ['tenmore', /^number-ten(more|less)$/],
-  ['one', /^(order|number-(more|less)\d+)$/],
   ['teens', /^number-teens$/],
   ['parts', /^(bond|number-parts\d+)$/],
   ['bigger', /^number-(greater|smaller)\d$/],
@@ -204,9 +226,9 @@ const routes: [Topic, RegExp][] = [
   ['cross', /^(cross|sub-compute20)$/],
   ['colsub', /^(borrow|sub-compute\d{3,})$/],
   ['take', /^(take|sub-compute\d+)$/],
-  ['digits', /^(zero|million|place-(digit|value|build)[2-9])$/],
+  ['digits', /^(zero|million|place-(digit|value)[2-9]|place-build2)$/],
   ['tens', /^(tens|blocks|place-(digit|value|build)[01])$/],
-  ['shift', /^(place|decimal)-shift\d$/],
+  ['shift', /^((place|decimal)-shift\d|place-build[3-9])$/],
   ['round', /^(round|(place|decimal)-round\d)$/],
   ['rows', /^(array|product|times-rows\d+)$/],
   ['split', /^(split|multi|times-product\d+)$/],
@@ -226,10 +248,10 @@ const routes: [Topic, RegExp][] = [
   ['fracmulti', /^fraction-×/],
   ['fracdiv', /^fraction-÷/],
   ['decfrac', /^(tenths|hundredths|decimal-fraction\d)$/],
-  ['decimal', /^decimal-(digit|value|build)\d$/],
+  ['decimal', /^decimal-(digit|value)\d$/],
   ['decadd', /^(decadd|decimal-[+−]\d)$/],
   ['deccompare', /^decimal-compare\d$/],
-  ['decmul', /^(decmul|decimal-×\d)$/],
+  ['decmul', /^(decmul|decimal-(×|build)\d)$/],
   ['decdiv', /^decimal-÷\d$/],
   ['ratio', /^(ratio|ratio-(scale|split|combine)\d+)$/],
   ['rate', /^(rate|real-unit-cost|real-constant-speed|data-mean-from-total)$/],
@@ -239,7 +261,8 @@ const routes: [Topic, RegExp][] = [
   ['sale', /^(sale|ratio-discount\d+)$/],
   ['tax', /^money-sales-tax$/],
   ['interest', /^interest$/],
-  ['flat', /^(shape|corner|geometry-(name|sides))$/],
+  ['names', /^geometry-name$/],
+  ['flat', /^(shape|corner|geometry-sides)$/],
   ['solid', /^geometry-(solid|like|flat)$/],
   ['faces', /^geometry-faces$/],
   ['cube', /^geometry-cube$/],
@@ -265,10 +288,6 @@ const routes: [Topic, RegExp][] = [
   ['trapezoid', /^measure-space7$/],
   ['volume', /^(volume|measure-space[89])$/],
   ['surface', /^measure-space1[01]$/],
-  ['weeks', /^time-week(to|from)$/],
-  ['trade', /^money-[a-z]+(to|from)$/],
-  ['combine', /^(week|(measure|time|money)-[a-z]+mixed)$/],
-  ['convert', /^(metre|(measure|time)-[a-z]+(to|from))$/],
   ['clock', /^(hour|half|time-read5)$/],
   ['elapsed', /^(elapsed|time-(start|finish|duration)\d+)$/],
   ['coins', /^(coins|money-mixedcoins)$/],
@@ -276,7 +295,8 @@ const routes: [Topic, RegExp][] = [
   ['steps', /^(budget|two)$/],
   ['saving', /^money-savings-goal$/],
   ['profit', /^profit$/],
-  ['graph', /^(graph|data-(most|fewest|graphtotal|survey-totals))$/],
+  ['votes', /^data-(most|fewest)$/],
+  ['graph', /^(graph|data-(graphtotal|survey-totals))$/],
   ['picturegraph', /^data-scaled-picture-graph$/],
   ['tally', /^data-tally$/],
   ['frequency', /^data-frequency$/],
@@ -327,7 +347,10 @@ const routes: [Topic, RegExp][] = [
 ]
 const found = new Map<string, Topic | undefined>()
 export function lessonFor(id: string): Topic {
-  if (!found.has(id)) found.set(id, routes.find(([, ids]) => ids.test(id))?.[0])
+  if (!found.has(id)) {
+    const unit = id.replace(/^(measure|time|money)-(?=[a-z]+$)|(to|from|mixed)$/g, '')
+    found.set(id, unit in units ? `unit-${unit}` : routes.find(([, ids]) => ids.test(id))?.[0])
+  }
   return found.get(id)!
 }
 

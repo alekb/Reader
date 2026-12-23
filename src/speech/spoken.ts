@@ -10,6 +10,7 @@ const COUNTERS = /[●★▲■✿]/g
 export function readable(text: string): string {
   return text
     .replace(COUNTERS, ' ')
+    .replace(/\$1(?![\d,.]*\d)/g, '1 dollar')
     .replace(/\$(\d[\d,.]*\d|\d)/g, '$1 dollars')
     .replace(/(?:\b[A-Z]:\s*)+$/, '') // "A: ●  B: ● ●" with the counters gone
     .replace(/=\s*\?(?=\s+[a-z])/gi, '= how many')
