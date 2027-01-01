@@ -203,6 +203,8 @@ docs/RESEARCH.md  the evidence review and the spec the engine implements
 - Cloud sync against the Firebase emulators (needs Java): `npx firebase-tools emulators:exec --only auth,firestore --project demo-reader "npx vitest run src/firebase/sync.emulator.test.ts"`. It also checks `firestore.rules`. To try the app against the emulators, set `VITE_FIREBASE_EMULATOR_HOST=127.0.0.1` (plus placeholder `VITE_FIREBASE_*` values with project id `demo-reader`); keep that variable out of real builds.
 - CI runs build, tests and lint on every push and pull request before building the APK.
 
+`npm run simulate` plays the app with simulated children of different levels to test the curriculum: see [docs/SIMULATION.md](docs/SIMULATION.md).
+
 ## Releasing
 
 **Code-side release plumbing is in place:** signed Play bundle in CI, version numbers from the CI run, app icons and splash screens (`npm run icons`), microphone permission, Android back button, crash screen, account deletion, Firestore rules, and drafts of the privacy policy ([`docs/PRIVACY.md`](docs/PRIVACY.md)) and the account-deletion page ([`public/delete-account.html`](public/delete-account.html), served at `/delete-account.html`).
