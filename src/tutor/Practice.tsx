@@ -43,6 +43,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       void say(c.prompt)
       void speakSound(c.sound)
     } else if (c.skill === 'oral') {
+      void say(c.prompt, { pauseAfter: 300 })
       for (const id of ['s', 'a', 't']) void speakSound(id, { pauseAfter: 300 })
     } else void say(c.prompt)
   }, [c])
@@ -121,7 +122,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       <h2>
         {test ? 'Find your starting island' : mode === 'sounds' ? 'Listen closely' : 'Knowledge Galaxy'} · {i + 1}/{cards.length}
       </h2>
-      {!c.audio && !identify && <p className="text-xl">{c.prompt}</p>}
+      {(c.skill === 'oral' || (!c.audio && !identify)) && <p className="text-xl">{c.prompt}</p>}
       <div className="flex gap-2">
         <button
           className="tile flex-1"

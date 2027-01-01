@@ -54,8 +54,7 @@ export function clipList(): { phrases: string[]; words: string[] } {
   // Reading lessons and questions, cut around the pure sounds in them. The answers in Sound Garden are heard too.
   const lines = Object.values(readingLessons).flatMap((l) => l.lines)
   for (const c of [...ears, ...advanced, ...placement]) {
-    if (c.skill !== 'oral') lines.push(c.prompt)
-    lines.push(c.why)
+    lines.push(c.prompt, c.why)
     if (c.audio) learn(c.choices.join(' '))
   }
   for (const { text } of lines.flatMap(pieces))

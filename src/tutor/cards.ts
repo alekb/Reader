@@ -65,7 +65,7 @@ export const placement = [
   ears[0],
   sound('t', 'n', 'f'),
   sound('p', 'd', 'b'),
-  card('oral', 'Blend the sounds.', 'sat|tap|sun', 'Slide the sounds together to say sat.', true),
+  card('oral', 'Which word do these sounds make?', 'sat|tap|sun', 'Slide the sounds together to say sat.', true),
   card('word', 'Find the word tap.', 'tap|pat|tip', 'Look at the first and last sounds.'),
   ...['i', 'n', 'm', 'd'].map((id, i) => sound(id, ['a', 'm', 'n', 'b'][i], ['e', 't', 'p', 'p'][i])),
   card('transfer', 'Find the pretend word mip.', 'mip|map|nip', 'Blend each letter from left to right.'),

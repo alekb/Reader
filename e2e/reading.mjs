@@ -78,6 +78,12 @@ try {
   await goto('learn/train')
   await p.waitForSelector('text=🔊 Hear the word')
   assert.equal(await p.locator('.lesson').count(), 0)
+  // Placement: the blending question is asked, not just sounded out.
+  await goto('learn/placement')
+  for (const answer of ['s', 's', 'a', 'Pick 1', 't', 'p']) await click(answer)
+  await p.waitForSelector('text=Which word do these sounds make?')
+  await shot('placement-blend')
+
   assert.deepEqual(errors, [])
   console.log('READING PASSED')
 } finally {
