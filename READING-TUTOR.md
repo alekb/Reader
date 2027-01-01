@@ -2,6 +2,8 @@
 
 From Home, open **Learning worlds**. The optional starting check also appears during onboarding. It ends after three missed questions or 20 prompts. It suggests a starting world and schedules independently identified letter sounds for review. It does not skip islands or award mastery.
 
+Listening questions in the starting check and Sound Garden read each answer aloud while its picture lights up. Tapping a picture says and selects it; **This one!** gives the answer. Every answer needs a picture (`pictureOf` in `src/tutor/cards.ts`) and a recording.
+
 **Daily quest** opens two Sound Train puzzles before the regular lesson. Tap **Finish with a story** after the lesson. A parent can change the lesson target from 5 to 15 minutes. The timer covers the phonics lesson. Time and fatigue checks run between activities. An early break preserves practice XP but does not grant lesson completion rewards.
 
 **Story Forest** has 100 titles. Choose a phonics edition for controlled text or a full story for shared reading. Titles share shelf credit. Their adult reading checks are tracked separately. Purple indicates words outside the current independent reading criteria. Independent mode requires successful practice of the necessary sounds or heart words. Adults can listen for phrasing and accuracy and record a check. Time on pages includes pauses. It does not measure words correct per minute.
