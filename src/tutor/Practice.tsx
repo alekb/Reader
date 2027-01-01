@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useProgress } from '../store/progressStore'
 import { GPC_BY_ID } from '../content/gpcs'
+import { WORD_BY_TEXT } from '../content/words'
 import { say, speakSound, speakWord } from '../speech/phonics'
-import { stopSpeaking } from '../speech/tts'
+import { enqueue, pause, stopSpeaking } from '../speech/tts'
 import { shuffle } from '../engine/lessonBuilder'
 import { hintFor } from './learning'
 import { advanced, ears, placement, sitting } from './cards'
@@ -15,6 +16,11 @@ import { Stage } from '../components/Stage'
 import { cue } from '../components/cast'
 import { ride } from './train'
 import { graphemeLabel } from '../content/graphemes'
+/** Pictures for the spoken answers, only when every one has its own, so that a picture never gives the answer away. */
+function pictures(words: string[]): Record<string, string> {
+  const found = words.flatMap((w) => WORD_BY_TEXT[w]?.emoji ?? [])
+  return new Set(found).size === words.length ? Object.fromEntries(words.map((w, i) => [w, found[i]])) : {}
+}
 export type PracticeMode = 'placement' | 'sounds' | 'advanced'
 export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => void }) {
   const p = useProgress((s) => s.progress)!
@@ -31,6 +37,9 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const [result, show] = useState('')
   const [selected, pick] = useState('')
   const [help, hint] = useState(0)
+  // Spoken answers: the card being read aloud, and the one the child has tapped but not yet given.
+  const [aloud, light] = useState('')
+  const [held, hold] = useState('')
   const at = useRef(0)
   const c = cards[i]
   const topic = test || !c ? undefined : lessonForSkill(c.skill)
@@ -38,6 +47,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const teaching = !!topic && (watching || (!selected && firstTime(p, topic)))
   const ask = useCallback(() => {
     stopSpeaking()
+    light('')
     if (!c) return
     if (c.sound) {
       void say(c.prompt)
@@ -46,6 +56,13 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       void say(c.prompt, { pauseAfter: 300 })
       for (const id of ['s', 'a', 't']) void speakSound(id, { pauseAfter: 300 })
     } else void say(c.prompt)
+    if (!c.audio) return
+    for (const option of c.options) {
+      void pause(350)
+      void enqueue(async () => light(option))
+      void speakWord(option)
+    }
+    void enqueue(async () => light(''))
   }, [c])
   useEffect(() => {
     at.current = Date.now()
@@ -69,12 +86,15 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       </button>
     )
   const good = c.choices[0]
+  const pics = c.audio ? pictures(c.choices) : {}
   const identify = ['letterName', 'word', 'transfer', 'tricky', 'oral', 'Irregular spelling'].includes(c.skill)
   // Words learned by heart are not sounded out.
   const clue = (choice: string) => (c.skill === 'Irregular spelling' || (!identify && !c.sound && !test) ? '' : hintFor(good, choice))
   const item = c.sound ?? (identify ? good : c.prompt)
   function choose(choice: string, now: number, from: Element) {
     const right = choice === good
+    light('')
+    hold('')
     if (!selected) study(c.skill, item, right, help, now - at.current, clue(choice))
     if (test) {
       cue('give', from)
@@ -122,7 +142,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       <h2>
         {test ? 'Find your starting island' : mode === 'sounds' ? 'Listen closely' : 'Knowledge Galaxy'} · {i + 1}/{cards.length}
       </h2>
-      {(c.skill === 'oral' || (!c.audio && !identify)) && <p className="text-xl">{c.prompt}</p>}
+      {(c.audio || !identify) && <p className="text-xl">{c.prompt}</p>}
       <div className="flex gap-2">
         <button
           className="tile flex-1"
@@ -146,27 +166,39 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
           </button>
         )}
       </div>
-      {c.options.map((option, n) =>
-        c.audio ? (
-          <div key={option} className="flex gap-2">
-            <button
-              className="tile flex-1"
-              onClick={() => {
-                stopSpeaking()
-                void speakWord(option)
-              }}
-            >
-              🔊 {n + 1}
-            </button>
-            <button disabled={selected === good} className="tile flex-1" onClick={(e) => choose(option, Date.now(), e.currentTarget)}>
-              Pick {n + 1}
-            </button>
+      {c.audio ? (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            {c.options.map((option, n) => (
+              <button
+                key={option}
+                aria-label={'Word ' + (n + 1)}
+                aria-pressed={held === option || selected === option}
+                disabled={selected === good}
+                className={'tile word-card' + (aloud === option ? ' aloud' : '')}
+                onClick={() => {
+                  stopSpeaking()
+                  light('')
+                  hold(option)
+                  void speakWord(option)
+                }}
+              >
+                {pics[option] ?? '🔊'}
+              </button>
+            ))}
           </div>
-        ) : (
+          {selected !== good && (
+            <button className="btn btn-success" disabled={!held} onClick={(e) => choose(held, Date.now(), e.currentTarget)}>
+              ✓ This one!
+            </button>
+          )}
+        </>
+      ) : (
+        c.options.map((option) => (
           <button className="tile font-letter text-2xl" disabled={selected === good} key={option} onClick={(e) => choose(option, Date.now(), e.currentTarget)}>
             {GPC_BY_ID[option]?.grapheme ?? option}
           </button>
-        ),
+        ))
       )}
       {selected && (
         <p role="status">

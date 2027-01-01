@@ -254,6 +254,8 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 .tutor .tile,.report .tile {min-height:48px;padding:12px;font-weight:800}
 .tutor [aria-pressed=true] {background:#5923b0;color:white}
 .tutor :disabled {opacity:.48}
+.tutor .word-card {min-height:112px;font-size:52px;line-height:1;transition:transform .15s}
+.tutor .word-card.aloud {background:#ffe27a;transform:scale(1.08)}
 .tutor small {font-size:14px}
 .book-page {background:#fffef8; padding:20px 10px;box-shadow:inset 7px 0 #dfdbfc,0 5px #c5b8ed;border-radius:8px 26px 26px 8px;animation:arrive .4s ease-out}
 .book-page button {font-size:clamp(25px,6vw,34px);margin:4px 5px;min-height:48px}

@@ -22,6 +22,11 @@ try {
     await p.waitForTimeout(300)
   }
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('reader-quest-progress')).state.progress)
+  // Tapping a word only says it; the big button gives the answer.
+  const pickWord = async (n) => {
+    await p.getByLabel('Word ' + n, { exact: true }).click()
+    await click('✓ This one!')
+  }
   const watch = async (name) => {
     await p.waitForSelector('.lesson')
     await shot(name)
@@ -42,7 +47,7 @@ try {
   await click('✨ Show me')
   await click('Skip')
   for (let i = 0; i < 3; i++) {
-    for (const n of [1, 2, 3]) if (!(await p.getByText('Next', { exact: true }).count())) await click('Pick ' + n)
+    for (const n of [1, 2, 3]) if (!(await p.getByText('Next', { exact: true }).count())) await pickWord(n)
     await click('Next')
   }
   await watch('garden-lesson-2')
@@ -80,9 +85,23 @@ try {
   assert.equal(await p.locator('.lesson').count(), 0)
   // Placement: the blending question is asked, not just sounded out.
   await goto('learn/placement')
-  for (const answer of ['s', 's', 'a', 'Pick 1', 't', 'p']) await click(answer)
+  for (const answer of ['s', 's', 'a']) await click(answer)
+  await p.waitForSelector('text=Which rhymes with sun?')
+  assert(await p.getByText('✓ This one!').isDisabled())
+  await p.waitForSelector('.word-card.aloud')
+  await shot('placement-aloud')
+  await pickWord(1)
+  for (const answer of ['t', 'p']) await click(answer)
   await p.waitForSelector('text=Which word do these sounds make?')
+  await p.getByLabel('Word 1', { exact: true }).click()
+  await p.getByLabel('Word 2', { exact: true }).click()
+  assert.equal(await p.locator('.word-card[aria-pressed=true]').count(), 1)
+  await p.waitForSelector('text=7/20')
   await shot('placement-blend')
+  await p.setViewportSize({ width: 1280, height: 800 })
+  await shot('placement-tablet')
+  await click('✓ This one!')
+  await p.waitForSelector('text=8/20')
 
   assert.deepEqual(errors, [])
   console.log('READING PASSED')
