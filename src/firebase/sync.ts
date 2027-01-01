@@ -1,3 +1,4 @@
+import { mergeCoins } from '../engine/coins'
 import {mergeMath,upgradeMath} from '../math/engine'
 import {mergeTutor} from '../tutor/learning'
 /**
@@ -68,6 +69,7 @@ export function mergeProgress(localIn: Progress | null, remoteIn: Progress | nul
     ...(local.tutor||remote.tutor?{tutor:mergeTutor(local.tutor,remote.tutor)}:{}),
     ...(local.haven||remote.haven?{haven:mergeHaven(local.haven,remote.haven)}:{}),
     ...(local.stickerWorld || remote.stickerWorld ? { stickerWorld: latestWorld(local.stickerWorld, remote.stickerWorld) } : {}),
+    ...(local.coins || remote.coins ? { coins: mergeCoins(local.coins, remote.coins) } : {}),
     xp: Math.max(combinedXp(local), combinedXp(remote)),
     wordsRead: Math.max(local.wordsRead, remote.wordsRead),
     knownWords: maxMap(local.knownWords, remote.knownWords),

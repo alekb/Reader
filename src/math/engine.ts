@@ -198,6 +198,11 @@ export function status(m: MathData, id: string) {
     due: last ? last.at + (miss ? 0 : mastered ? 14 : proficient ? 7 : wins.length >= 2 ? 3 : 1) * day : Infinity,
   }
 }
+/** Skills the child can do alone, out of these or all of them. */
+export const skillsDone = (m: MathData, among?: string[]) => {
+  const tried = new Set([...m.events.map((e) => e.id), ...Object.keys(m.archive ?? {}), ...Object.values(m.placement).map((v) => v.id)])
+  return (among ?? tracks.flatMap((t) => t.list)).filter((id) => tried.has(id) && status(m, id).proficient)
+}
 export function begin(m: MathData, mode: Mode, focus = '', at = Date.now()): MathData {
   const limit = mode === 'quick' ? 12 : mode === 'full' ? 35 : mode === 'challenge' ? 4 : m.goal
   return {

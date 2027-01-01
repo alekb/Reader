@@ -2,10 +2,66 @@ import {MathReport} from '../math/MathReport'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
-import { empty, evidence, labels } from './learning'
+import { empty, evidence, labels, type Check } from './learning'
 import { native, voice, profileKey } from './speech'
 import { useConsent } from './useConsent'
 const day = 86400000
+
+function StartingCheck({ checks, placement }: { checks: Check[]; placement?: string }) {
+  const last = checks.at(-1)
+  const score = (c: Check) => c.answers.filter((a) => a.right).length + '/' + c.answers.length + ' right'
+  const missed = last?.answers.filter((a) => !a.right) ?? []
+  const again = last?.answers.filter((a) => a.right && a.again) ?? []
+  return (
+    <section aria-label="Starting island check">
+      <h3>🧭 Starting island check</h3>
+      {!last ? (
+        <p>{placement ? 'Suggested start: ' + placement + '. The answers were not saved for that check. Repeat it to see them here.' : 'Not taken yet.'}</p>
+      ) : (
+        <>
+          <p>
+            <strong>Suggested start: {last.start}</strong>
+            <br />
+            {new Date(last.at).toLocaleDateString()} · {score(last)}
+            {missed.length >= 3 && ' · stopped after 3 misses'}
+          </p>
+          {missed.length ? (
+            <ul className="my-2">
+              {missed.map((a, i) => (
+                <li key={i} className="my-1 rounded-xl p-2" style={{ background: '#fff0c4' }}>
+                  {a.ask}
+                  <br />
+                  Chose <strong>{a.gave}</strong>, answer <strong>{a.want}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Nothing missed.</p>
+          )}
+          {again.length > 0 && <p>Right after hearing it again: {again.map((a) => a.want).join(', ')}</p>}
+          <details>
+            <summary>All answers</summary>
+            {last.answers.map((a, i) => (
+              <div key={i}>
+                {a.right ? '✓' : '✗'} {a.ask} <strong>{a.want}</strong>
+              </div>
+            ))}
+          </details>
+          {checks.length > 1 && (
+            <p>
+              Earlier:{' '}
+              {checks
+                .slice(0, -1)
+                .reverse()
+                .map((c) => new Date(c.at).toLocaleDateString() + ' ' + c.start + ' (' + score(c) + ')')
+                .join(' · ')}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
 
 export function Report() {
   const p = useProgress((s) => s.progress)!
@@ -38,7 +94,7 @@ export function Report() {
         {minutes} lesson minutes · {week.length} responses · {week.reduce((n, e) => n + e.hints, 0)} help uses
       </p>
       <p>
-        {t.books.length} books finished overall · {t.placement ?? 'Placement optional'}
+        {t.books.length} books finished overall
       </p>
       <div className="flex h-28 items-end gap-2">
         {Array.from({ length: 7 }, (_, i) => {
@@ -77,6 +133,7 @@ export function Report() {
       ) : (
         <p>Take turns reading a familiar story. Ask what happened and why.</p>
       )}
+      <StartingCheck checks={t.checks ?? []} placement={t.placement} />
       <MathReport/>
       <div className="no-print flex flex-col gap-3">
         <button className="tile" onClick={() => (native ? voice.printReport().catch(() => error(true)) : window.print())}>

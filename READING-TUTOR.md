@@ -1,6 +1,6 @@
 # Reading tutor preview
 
-From Home, open **Learning worlds**. The optional starting check also appears during onboarding. It ends after three missed questions or 20 prompts. It suggests a starting world and schedules independently identified letter sounds for review. It does not skip islands or award mastery.
+From Home, open **Learning worlds**. The optional starting check also appears during onboarding. It ends after three missed questions or 20 prompts. It suggests a starting world and schedules independently identified letter sounds for review. It does not skip islands or award mastery. The parent report keeps the latest five checks, with the answers to the last one.
 
 Listening questions in the starting check and Sound Garden read each answer aloud while its picture lights up. Tapping a picture says and selects it; **This one!** gives the answer. Every answer needs a picture (`pictureOf` in `src/tutor/cards.ts`) and a recording.
 

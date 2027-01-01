@@ -84,6 +84,12 @@ export function SessionComplete() {
         <Stat label="minutes" value={`⏱️ ${Math.max(1, Math.round(log.durationSec / 60))}`} />
       </div>
 
+      {!!summary.coins && (
+        <div className="w-full rounded-3xl bg-amber-100 p-4 text-center shadow animate-pop">
+          <div className="text-3xl font-extrabold">🪙 +{summary.coins} gold coins</div>
+        </div>
+      )}
+
       {summary.levelUp && (
         <div className="w-full rounded-3xl bg-gradient-to-r from-amber-200 to-pink-200 p-4 text-center shadow animate-pop">
           <div className="text-sm font-bold uppercase text-ink/60">Level up!</div>

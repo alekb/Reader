@@ -4,7 +4,10 @@ import { GPC_BY_ID } from '../content/gpcs'
 import { inDeck } from './cards'
 
 export type Attempt = { key: string; skill: string; item: string; at: number; correct: boolean; hints: number; ms: number; error: string }
-export type Tutor = { events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[]; /** When each kind of reading question was last practiced: always later than the others, even if the clock was wrong. Outlives the events, which are capped. */ last?: Record<string, number> }
+/** One run of the starting-island check, for the parent report. */
+export type Check = { at: number; start: string; answers: { ask: string; want: string; gave: string; right: boolean; again: number }[] }
+export const CHECKS = 5
+export type Tutor = { /** The latest starting-island checks, oldest first. */ checks?: Check[]; events: Attempt[]; books: number[]; awards: string[]; goal?: number; placement?: string; changed?: number; /** Reading lessons watched or skipped. */ learned?: string[]; /** When each kind of reading question was last practiced: always later than the others, even if the clock was wrong. Outlives the events, which are capped. */ last?: Record<string, number> }
 export const empty: Tutor = { events: [], books: [], awards: [] }
 export const labels: Record<string, string> = {
   gpc: 'Letter sounds',
@@ -70,6 +73,7 @@ export function mergeTutor(a?: Tutor, b?: Tutor): Tutor {
     events: [...new Map([...x.events, ...y.events].map((e) => [e.key, e])).values()].sort((u, v) => u.at - v.at).slice(-900),
     books: [...new Set([...x.books, ...y.books])],
     awards: [...new Set([...x.awards, ...y.awards])],
+    ...(x.checks || y.checks ? { checks: [...new Map([...(x.checks ?? []), ...(y.checks ?? [])].map((c) => [c.at, c])).values()].sort((u, v) => u.at - v.at).slice(-CHECKS) } : {}),
     ...(x.learned || y.learned ? { learned: [...new Set([...(x.learned ?? []), ...(y.learned ?? [])])] } : {}),
     ...(x.last || y.last ? { last: latest(x.last, y.last) } : {}),
   }

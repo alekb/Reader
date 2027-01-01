@@ -38,6 +38,7 @@ export function createProgress(childName: string, character: CharacterBase, now:
     unlockedParts: defaultPartIds(),
     spinsUsed: [],
     treasures: [],
+    coins: { earned: {}, spent: {} },
     writtenGpcs: [],
     stickers: [],
     lastEggDay: '',
@@ -137,7 +138,8 @@ export function migrateProgress(raw: unknown): Progress | null {
   }
   // Version 1 had only the first three buddies.
   const base = (['robot', 'dragon', 'monster'].includes(String(p.character)) ? p.character : 'robot') as CharacterBase
-  const fresh = createProgress(String(p.childName ?? 'Explorer'), base, Number(p.createdAt ?? Date.now()), LEGACY_CHILD_ID)
+  // No coins yet: the stars of an old save are still to be traded in.
+  const { coins: _none, ...fresh } = createProgress(String(p.childName ?? 'Explorer'), base, Number(p.createdAt ?? Date.now()), LEGACY_CHILD_ID)
   const out: Progress = { ...backfill({ ...fresh, ...(p as Partial<Progress>) }), version: 2, character: base, look: defaultLook(base), unlockedParts: [...fresh.unlockedParts], stickers: [], lastEggDay: '' }
   // Translate the old skin catalogue (v1) into parts.
   const oldSkins: string[] = Array.isArray(p.unlockedSkins) ? (p.unlockedSkins as string[]) : []

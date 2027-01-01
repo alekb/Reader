@@ -5,7 +5,7 @@ import { WORD_BY_TEXT } from '../content/words'
 import { say, speakSound, speakWord } from '../speech/phonics'
 import { enqueue, pause, stopSpeaking } from '../speech/tts'
 import { shuffle } from '../engine/lessonBuilder'
-import { hintFor } from './learning'
+import { CHECKS, hintFor, type Check } from './learning'
 import { advanced, ears, pictureOf, placement, sitting } from './cards'
 import { firstTime, lessonForSkill } from './lessons'
 import { ReadingLesson, SoundText } from './ReadingLesson'
@@ -30,6 +30,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const [misses, miss] = useState(0)
   const [passed, pass] = useState<string[]>([])
   const [result, show] = useState('')
+  const [answers, answer] = useState<Check['answers']>([])
   const [selected, pick] = useState('')
   const [help, hint] = useState(0)
   // Spoken answers: the card being read aloud, and the one the child has tapped but not yet given.
@@ -92,13 +93,16 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
     if (!selected) study(c.skill, item, right, help, now - at.current, clue(choice))
     if (test) {
       cue('give', from)
+      const spelled = (id: string) => GPC_BY_ID[id]?.grapheme ?? id
+      const all = [...answers, { ask: c.sound ? 'Sound in ' + GPC_BY_ID[c.sound].keyword : c.prompt, want: spelled(good), gave: spelled(choice), right, again: help }]
+      answer(all)
       const errors = right ? misses : misses + 1
       const ok = right && !help && c.sound ? [...passed, c.sound] : passed
       pass(ok)
       miss(errors)
       if (errors >= 3 || i === cards.length - 1) {
         const recommendation = ok.length < 4 ? 'Sound Garden' : ok.length < 8 ? 'Letter Islands' : errors >= 3 ? 'Word Kingdom' : 'Story Forest'
-        update({ placement: recommendation }, ok)
+        update({ placement: recommendation, checks: [...(p.tutor?.checks ?? []), { at: now, start: recommendation, answers: all }].slice(-CHECKS) }, ok)
         show('Start with ' + recommendation)
       } else {
         set(i + 1)

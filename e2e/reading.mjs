@@ -102,6 +102,10 @@ try {
   await shot('placement-tablet')
   await click('✓ This one!')
   await p.waitForSelector('text=8/20')
+  // Three misses end the check, and its answers are kept for the parent report.
+  for (let n = 0; n < 15 && !(await p.getByText('Continue', { exact: true }).count()); n++) await p.locator('.tutor button.font-letter').last().click()
+  const check = (await saved()).tutor.checks.at(-1)
+  assert(check.answers.length >= 8 && check.start && check.answers[0].right)
 
   assert.deepEqual(errors, [])
   console.log('READING PASSED')

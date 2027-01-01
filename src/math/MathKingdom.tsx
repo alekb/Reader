@@ -30,6 +30,7 @@ import { Model } from './Models'
 import { Choice, MathText, Picture, Words } from './Prompt'
 import { Lab } from './Lab'
 import { Learn } from './Learn'
+import { totalEarned } from '../engine/coins'
 import { firstTime, learn, lessonFor } from './lessons'
 import './math.css'
 
@@ -55,7 +56,7 @@ export function MathKingdom() {
   const [now] = useState(Date.now)
   const [audio, sound] = useState(true)
   const [strategy, selectStrategy] = useState('')
-  const [feedback, show] = useState<{ text: string; right: boolean; q: Question; xp: number }>()
+  const [feedback, show] = useState<{ text: string; right: boolean; q: Question; xp: number; coins: number }>()
   const run = m.run
   const paused = run && !run.closed
   const panel = useRef<HTMLDivElement>(null)
@@ -291,7 +292,7 @@ export function MathKingdom() {
                   }
                 }}
               >
-                +{feedback.xp} ⭐ · {paused ? 'Next puzzle' : 'Finish'}
+                +{feedback.xp} ⭐ {feedback.coins > 0 && `+${feedback.coins} 🪙 `}· {paused ? 'Next puzzle' : 'Finish'}
               </button>
             </div>
           ) : page === 'run' && current && lesson ? (
@@ -314,6 +315,8 @@ export function MathKingdom() {
               submit={(value, help, ms, from) => {
                 const data = respond(m, current.key, value, help, ms)
                 const e = data.events.at(-1)!
+                const coins = () => totalEarned(useProgress.getState().progress!)
+                const had = coins()
                 update((prev) => (prev === m ? data : respond(prev, current.key, value, help, ms)))
                 stopSpeaking()
                 if (check) {
@@ -333,7 +336,7 @@ export function MathKingdom() {
                   (e.right ? '' : q.text.endsWith('Is Bongo right?') ? 'Bongo is ' + (q.answer === 'Yes' ? 'right.' : 'not right.') : 'The answer is ' + (asksName(q) ? 'the ' : '') + q.answer + '.')
                 if (e.right) sfx.correct()
                 cue(e.right ? 'right' : 'wrong', from)
-                show({ text, right: e.right, q, xp: e.xp })
+                show({ text, right: e.right, q, xp: e.xp, coins: coins() - had })
                 if (audio) narrate(text)
               }}
             />

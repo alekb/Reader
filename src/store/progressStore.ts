@@ -1,3 +1,4 @@
+import { payLesson, payMath, spend, startCoins, totalEarned, unspend } from '../engine/coins'
 import {progressKey,upgradeStorage,discardBackup,forgetLearnerBackup,previousReading} from './upgrade'
 import {mergeProgress,mergeSessions} from '../firebase/sync'
 import {initial, type MathData} from '../math/engine'
@@ -33,6 +34,8 @@ interface ActiveSession {
 }
 
 export interface SessionSummary {
+  /** Gold coins earned. */
+  coins?: number
   log: SessionLog
   unlockedPartIds: string[]
   completedGroups: number[]
@@ -92,6 +95,9 @@ interface ProgressState {
   lessonLearned: (topic: string) => void
   collectTreasure: (id: number) => boolean
   hatchEgg: () => string | null
+  /** A parent gave a real reward for this many coins, or takes that back. */
+  spendCoins: (n: number) => void
+  unspendCoins: (id: string) => void
   /** Use a waiting skin-wheel spin: picks and unlocks the prize, or returns null if no spin is waiting. */
   spinSkinWheel: () => string | null
   setChildName: (name: string) => void
@@ -236,6 +242,7 @@ export const useProgress = create<ProgressState>()(
         next = advanceGroups(next)
         const newGroups = next.completedGroups.filter((g) => !before.has(g))
         next.xp += newGroups.length * 50
+        next = payLesson(next, now, completed, active.attempts, accuracy, newGroups)
         const levelBefore = levelFor(progress.xp)
         const unlocked = newlyUnlockedIds(next, now)
         next.unlockedParts = [...next.unlockedParts, ...unlocked]
@@ -258,7 +265,7 @@ export const useProgress = create<ProgressState>()(
           steps: Object.entries(active.steps).map(([kind, v]) => ({ kind, ...v })),
         }
         const shieldUsed = next.streak.shieldDay !== progress.streak.shieldDay
-        const summary: SessionSummary = { log, unlockedPartIds: unlocked, completedGroups: newGroups, accuracy, levelUp: levelAfter > levelBefore ? levelAfter : null, eggAvailable, shieldUsed }
+        const summary: SessionSummary = { log, unlockedPartIds: unlocked, completedGroups: newGroups, accuracy, levelUp: levelAfter > levelBefore ? levelAfter : null, eggAvailable, shieldUsed, coins: totalEarned(next) - totalEarned(progress) }
         // Keep the newest 400 sessions locally; the cloud keeps everything.
         const nextSessions = [...sessions, log].slice(-400)
         set({ progress: next, sessions: nextSessions, active: null, lastSummary: summary, dirty: get().dirty + 1 })
@@ -300,6 +307,17 @@ export const useProgress = create<ProgressState>()(
         const haven={roof:0,trees:0,pet:-1,...p.haven,...patch,changedAt:Date.now()}
         set({progress:{...p,haven,updatedAt:Date.now()},dirty:get().dirty+1})
       },
+      spendCoins: (n) => {
+        const p = get().progress
+        const now = Date.now()
+        const next = p && spend(p, uid(), n, now)
+        if (next && next !== p) set({ progress: { ...next, updatedAt: now }, dirty: get().dirty + 1 })
+      },
+      unspendCoins: (id) => {
+        const p = get().progress
+        const next = p && unspend(p, id)
+        if (next && next !== p) set({ progress: { ...next, updatedAt: Date.now() }, dirty: get().dirty + 1 })
+      },
       arrangeStickers: (patch) => {
         const p = get().progress
         if (!p) return
@@ -313,9 +331,10 @@ export const useProgress = create<ProgressState>()(
         const math=change(current)
         if(math===current)return
         const last=math.events.at(-1)
-        const xp=last&&last.key!==current.events.at(-1)?.key?last.xp:0
+        const answered=!!last&&last.key!==current.events.at(-1)?.key
+        const xp=answered?last.xp:0
         const now=Date.now()
-        const next={...p,math,xp:p.xp+xp,updatedAt:now}
+        const next={...(answered?payMath(p,math,now):p),math,xp:p.xp+xp,updatedAt:now}
         if(xp)next.unlockedParts=[...next.unlockedParts,...newlyUnlockedIds(next,now)]
         set({progress:next,dirty:get().dirty+1})
       },
@@ -405,7 +424,7 @@ export const useProgress = create<ProgressState>()(
         const s = get()
         for(const p of childList(s))if(children[p.id]?.progress.createdAt!==p.createdAt)forgetLearnerBackup(p.id)
         // Cap every child's local history like the one playing (the cloud keeps everything).
-        const others = Object.fromEntries(Object.entries(children).map(([id, c]) => [id, { ...c, sessions: c.sessions.slice(-400) }]))
+        const others = Object.fromEntries(Object.entries(children).map(([id, c]) => [id, { ...c, progress: startCoins(c.progress), sessions: c.sessions.slice(-400) }]))
         // A parent in the middle of adding a child stays on the welcome screen.
         const adding = !s.progress && Object.keys(s.others).length > 0
         // Keep the same child playing; otherwise the oldest one (the picker lets them change).
@@ -436,11 +455,12 @@ export const useProgress = create<ProgressState>()(
       // which happens while the store is still being created.)
       merge: (persisted, current) => {
         const st = (persisted ?? {}) as Partial<ProgressState>
-        const progress = st.progress ? migrateProgress(st.progress) : null
+        const saved = st.progress ? migrateProgress(st.progress) : null
+        const progress = saved && startCoins(saved)
         const others: Record<string, ChildRecord> = {}
         for (const c of Object.values(st.others ?? {})) {
           const p = migrateProgress(c.progress)
-          if (p) others[p.id] = { progress: p, sessions: c.sessions ?? [] }
+          if (p) others[p.id] = { progress: startCoins(p), sessions: c.sessions ?? [] }
         }
         return { ...current, ...st, progress, others }
       },

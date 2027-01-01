@@ -1,5 +1,6 @@
 import {previousReading,discardBackup} from '../store/upgrade'
 import {Report} from '../tutor/Report'
+import { CoinBank } from '../components/CoinBank'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { RecordSounds } from '../components/RecordSounds'
@@ -66,7 +67,7 @@ export function Dashboard() {
           </button>
         ))}
       </div>
-      {tab === 'progress' && <><Report key={progress.id}/><ProgressTab /></>}
+      {tab === 'progress' && <><CoinBank key={'coins' + progress.id}/><Report key={progress.id}/><ProgressTab /></>}
       {tab === 'activity' && <ActivityTab sessions={sessions} goalMin={progress.dailyGoalMin} />}
       {tab === 'sounds' && <SoundsTab />}
       {tab === 'account' && <AccountTab />}

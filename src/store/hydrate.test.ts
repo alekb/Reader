@@ -4,8 +4,8 @@ import { createProgress } from '../engine/progress'
 describe('loading a save from the previous version', () => {
   it('back-fills new fields for every child, even when the save is already at the current storage version', async () => {
     const strip = (p: ReturnType<typeof createProgress>) => {
-      const { writtenGpcs: _w, ...old } = p
-      return old
+      const { writtenGpcs: _w, coins: _c, ...old } = p
+      return { ...old, xp: 1000 }
     }
     const a = strip(createProgress('Ann', 'robot', Date.now(), 'a'))
     const b = strip(createProgress('Ben', 'dragon', Date.now(), 'b'))
@@ -17,6 +17,9 @@ describe('loading a save from the previous version', () => {
     const s = useProgress.getState()
     expect(s.progress?.writtenGpcs).toEqual([])
     expect(s.others.b.progress.writtenGpcs).toEqual([])
+    // Stars from before gold coins are traded in, for every child.
+    expect(s.progress?.coins?.earned.stars.n).toBe(20)
+    expect(s.others.b.progress.coins?.earned.stars.n).toBe(20)
     // Marking a sound as written works straight away.
     s.markWritten('s')
     expect(useProgress.getState().progress?.writtenGpcs).toEqual(['s'])
