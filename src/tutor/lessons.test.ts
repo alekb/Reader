@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import male from '../../public/audio/male/manifest.json'
 import { GPC_BY_ID } from '../content/gpcs'
 import { createProgress } from '../engine/progress'
-import { advanced, ears, placement, sitting } from './cards'
+import { advanced, ears, pictureOf, placement, sitting } from './cards'
 import { empty, mergeTutor, track } from './learning'
 import { firstTime, lessonForSkill, lessonForSound, lessons, pieces, type ReadingLesson } from './lessons'
 
@@ -133,6 +133,14 @@ describe('reading questions', () => {
     expect('last' in mergeTutor(empty, empty)).toBe(false)
     expect(track(child(), 'Sequencing', 'A book', true).tutor!.last).toBeUndefined()
   })
+  const spoken = [...ears, ...placement].filter((c) => c.audio)
+  it('shows a different picture for every spoken answer', () => {
+    for (const c of spoken) {
+      const shown = c.choices.map(pictureOf)
+      expect(shown.every(Boolean), c.prompt).toBe(true)
+      expect(new Set(shown).size, c.prompt).toBe(3)
+    }
+  })
   it('has a recording of everything it says', () => {
     const missing = new Set<string>()
     for (const line of [...all.flatMap(([, l]) => l.lines), ...[...ears, ...advanced, ...placement].flatMap((c) => [c.prompt, c.why])])
@@ -140,7 +148,7 @@ describe('reading questions', () => {
         if (text && !(text in male.phrases)) missing.add(text)
         if (sound && !(sound in male.sounds)) missing.add(sound)
       }
-    for (const c of ears) for (const w of c.choices) if (!(w in male.words)) missing.add(w)
+    for (const c of spoken) for (const w of c.choices) if (!(w in male.words)) missing.add(w)
     expect([...missing]).toEqual([])
   })
 })

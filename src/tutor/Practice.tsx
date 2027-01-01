@@ -6,7 +6,7 @@ import { say, speakSound, speakWord } from '../speech/phonics'
 import { enqueue, pause, stopSpeaking } from '../speech/tts'
 import { shuffle } from '../engine/lessonBuilder'
 import { hintFor } from './learning'
-import { advanced, ears, placement, sitting } from './cards'
+import { advanced, ears, pictureOf, placement, sitting } from './cards'
 import { firstTime, lessonForSkill } from './lessons'
 import { ReadingLesson, SoundText } from './ReadingLesson'
 import { tell } from './tell'
@@ -16,11 +16,6 @@ import { Stage } from '../components/Stage'
 import { cue } from '../components/cast'
 import { ride } from './train'
 import { graphemeLabel } from '../content/graphemes'
-/** Pictures for the spoken answers, only when every one has its own, so that a picture never gives the answer away. */
-function pictures(words: string[]): Record<string, string> {
-  const found = words.flatMap((w) => WORD_BY_TEXT[w]?.emoji ?? [])
-  return new Set(found).size === words.length ? Object.fromEntries(words.map((w, i) => [w, found[i]])) : {}
-}
 export type PracticeMode = 'placement' | 'sounds' | 'advanced'
 export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => void }) {
   const p = useProgress((s) => s.progress)!
@@ -54,7 +49,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       void speakSound(c.sound)
     } else if (c.skill === 'oral') {
       void say(c.prompt, { pauseAfter: 300 })
-      for (const id of ['s', 'a', 't']) void speakSound(id, { pauseAfter: 300 })
+      for (const id of WORD_BY_TEXT[c.choices[0]].gpcs) void speakSound(id, { pauseAfter: 300 })
     } else void say(c.prompt)
     if (!c.audio) return
     for (const option of c.options) {
@@ -86,7 +81,6 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       </button>
     )
   const good = c.choices[0]
-  const pics = c.audio ? pictures(c.choices) : {}
   const identify = ['letterName', 'word', 'transfer', 'tricky', 'oral', 'Irregular spelling'].includes(c.skill)
   // Words learned by heart are not sounded out.
   const clue = (choice: string) => (c.skill === 'Irregular spelling' || (!identify && !c.sound && !test) ? '' : hintFor(good, choice))
@@ -183,7 +177,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
                   void speakWord(option)
                 }}
               >
-                {pics[option] ?? '🔊'}
+                {pictureOf(option)}
               </button>
             ))}
           </div>

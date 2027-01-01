@@ -1,6 +1,12 @@
 import { GPC_BY_ID } from '../content/gpcs'
 import type { Progress } from '../engine/types'
 import { shuffle } from '../engine/lessonBuilder'
+import { WORD_BY_TEXT } from '../content/words'
+
+/** Pictures for answers that are not in the word bank. */
+const PICTURES: Record<string, string> = { ball: '⚽', shoe: '👟', mouse: '🐭', key: '🔑', giraffe: '🦒', ice: '🧊', rice: '🍚', mug: '☕' }
+/** Spoken answers are chosen by picture, so pick words that a child can name from one. */
+export const pictureOf = (word: string): string | undefined => PICTURES[word] ?? WORD_BY_TEXT[word]?.emoji
 
 /** The first choice is the right one. Progress is saved under skill and prompt: do not reword a prompt. [s] in `why` is a pure sound. */
 export type Card = { skill: string; prompt: string; choices: string[]; why: string; sound?: string; audio?: boolean }
@@ -17,45 +23,45 @@ const read = (skill: string, ...rows: [prompt: string, choices: string, why: str
 export const ears = [
   ...heard(
     'Rhyme',
-    ['Which rhymes with sun?', 'run|sock|sit', 'Sun and run end in the same sounds.'],
+    ['Which rhymes with sun?', 'run|sock|cup', 'Sun and run end in the same sounds.'],
     ['Which rhymes with boat?', 'goat|ball|bat', 'Boat and goat end in the same sounds.'],
     ['Which rhymes with cake?', 'snake|cup|kite', 'Cake and snake end in the same sounds.'],
-    ['Which rhymes with tree?', 'bee|tent|toe', 'Tree and bee end in the same sound.'],
+    ['Which rhymes with tree?', 'bee|tent|train', 'Tree and bee end in the same sound.'],
   ),
   ...heard(
     'Initial sound',
-    ['Which starts like fish?', 'fan|cat|dish', 'Fish and fan both start with [f].'],
+    ['Which starts like fish?', 'fox|cat|dish', 'Fish and fox both start with [f].'],
     ['Which starts like ship?', 'shoe|sock|chair', 'Ship and shoe both start with [sh].'],
     ['Which starts like moon?', 'mouse|nose|spoon', 'Moon and mouse both start with [m].'],
-    ['Which starts like cake?', 'key|nose|lake', 'Cake and key both start with [k].'],
+    ['Which starts like cake?', 'key|nose|snake', 'Cake and key both start with [k].'],
   ),
   ...heard(
     'Final sound',
     ['Which ends like dog?', 'pig|duck|dot', 'Dog and pig both end with [g].'],
-    ['Which ends like leaf?', 'roof|lake|feet', 'Leaf and roof both end with [f].'],
-    ['Which ends like cup?', 'soap|cut|pen', 'Cup and soap both end with [p].'],
+    ['Which ends like leaf?', 'giraffe|leg|sheep', 'Leaf and giraffe both end with [f].'],
+    ['Which ends like cup?', 'soap|duck|pen', 'Cup and soap both end with [p].'],
     ['Which ends like bed?', 'road|bell|bag', 'Bed and road both end with [d].'],
   ),
   ...heard(
     'Medial vowel',
-    ['Which has the middle sound of cat?', 'map|mop|cup', 'Cat and map both have [a] in the middle.'],
-    ['Which has the middle sound of pin?', 'sit|pan|pot', 'Pin and sit both have [i] in the middle.'],
-    ['Which has the middle sound of feet?', 'sheep|foot|fat', 'Feet and sheep both have [ee] in the middle.'],
-    ['Which has the middle sound of cup?', 'bus|cap|hop', 'Cup and bus both have [u] in the middle.'],
+    ['Which has the middle sound of cat?', 'map|dog|cup', 'Cat and map both have [a] in the middle.'],
+    ['Which has the middle sound of pin?', 'pig|pan|pot', 'Pin and pig both have [i] in the middle.'],
+    ['Which has the middle sound of feet?', 'sheep|foot|fish', 'Feet and sheep both have [ee] in the middle.'],
+    ['Which has the middle sound of cup?', 'bus|cap|pot', 'Cup and bus both have [u] in the middle.'],
   ),
   ...heard(
     'Deletion',
-    ['Say smile without the first sound.', 'mile|smell|tile', 'Smile starts with [s]. Leave it out, and smile becomes mile.'],
-    ['Take the first sound away from stop.', 'top|pot|hop', 'Stop starts with [s]. Leave it out, and stop becomes top.'],
-    ['Say clap without the first sound.', 'lap|cap|tap', 'Clap starts with [c]. Leave it out, and clap becomes lap.'],
-    ['Take the first sound away from seat.', 'eat|sea|sit', 'Seat starts with [s]. Leave it out, and seat becomes eat.'],
+    ['Say snail without the first sound.', 'nail|snake|train', 'Snail starts with [s]. Leave it out, and snail becomes nail.'],
+    ['Take the first sound away from train.', 'rain|tree|ring', 'Train starts with [t]. Leave it out, and train becomes rain.'],
+    ['Say farm without the first sound.', 'arm|car|leg', 'Farm starts with [f]. Leave it out, and farm becomes arm.'],
+    ['Take the first sound away from mice.', 'ice|mouse|rice', 'Mice starts with [m]. Leave it out, and mice becomes ice.'],
   ),
   ...heard(
     'Substitution',
-    ['Change the first sound in cat to the first sound in ball.', 'bat|mat|cab', 'Ball starts with [b]. Put it in front, and cat becomes bat.'],
-    ['Change the last sound in map to the last sound in cat.', 'mat|tap|man', 'Cat ends with [t]. Put it at the end, and map becomes mat.'],
+    ['Change the first sound in cat to the first sound in ball.', 'bat|hat|bug', 'Ball starts with [b]. Put it in front, and cat becomes bat.'],
+    ['Change the last sound in cat to the last sound in cup.', 'cap|cup|bat', 'Cup ends with [p]. Put it at the end, and cat becomes cap.'],
     ['Change the first sound in rug to the first sound in moon.', 'mug|run|hug', 'Moon starts with [m]. Put it in front, and rug becomes mug.'],
-    ['Change the last sound in bus to the last sound in dog.', 'bug|bun|bat', 'Dog ends with [g]. Put it at the end, and bus becomes bug.'],
+    ['Change the last sound in bus to the last sound in dog.', 'bug|bag|bat', 'Dog ends with [g]. Put it at the end, and bus becomes bug.'],
   ),
 ]
 export const placement = [
@@ -65,7 +71,7 @@ export const placement = [
   ears[0],
   sound('t', 'n', 'f'),
   sound('p', 'd', 'b'),
-  card('oral', 'Which word do these sounds make?', 'sat|tap|sun', 'Slide the sounds together to say sat.', true),
+  card('oral', 'Which word do these sounds make?', 'cat|cap|sun', 'Slide the sounds together to say cat.', true),
   card('word', 'Find the word tap.', 'tap|pat|tip', 'Look at the first and last sounds.'),
   ...['i', 'n', 'm', 'd'].map((id, i) => sound(id, ['a', 'm', 'n', 'b'][i], ['e', 't', 'p', 'p'][i])),
   card('transfer', 'Find the pretend word mip.', 'mip|map|nip', 'Blend each letter from left to right.'),
