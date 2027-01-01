@@ -112,11 +112,14 @@ describe('scheduler', () => {
     expect(it1.due).toBe(now + 2 * DAY_MS)
     expect(it1.correctStreak).toBe(0)
   })
-  it('slow correct answers do not promote beyond box 1', () => {
+  it('slow correct reviews reach box 2 but no further, and not in the lesson that teaches it', () => {
     const now = Date.now()
-    let it1 = applyAnswer(newItem(now), true, 1000, now, true)
-    it1 = applyAnswer(it1, true, 5000, now + DAY_MS, true)
-    expect(it1.box).toBe(1)
+    const taught = applyAnswer(newItem(now), true, 5000, now, false)
+    expect(applyAnswer(taught, true, 5000, now, false).box).toBe(1)
+    let it1 = applyAnswer(taught, true, 5000, now + DAY_MS, true)
+    expect(it1.box).toBe(2)
+    it1 = applyAnswer(it1, true, 5000, now + 3 * DAY_MS, true)
+    expect(it1.box).toBe(2)
   })
   it('mastery requires 3 streak days and box >= 3', () => {
     const now = Date.now()
@@ -169,15 +172,25 @@ describe('lesson builder', () => {
     const now = Date.now()
     let p = createProgress('Kid', 'robot', now)
     for (const id of ['s', 'a', 't']) p.gpcs[id] = applyAnswer(newItem(now), true, 800, now, false)
-    p.sessionsCompleted = 3 // not consolidation? 3 % 4 === 3 -> consolidation
+    p = { ...p, sessionsCompleted: 3, lastSessionAccuracy: 0.8 } // every 4th lesson reviews when something is shaky
     let lesson = buildLesson(p, { now, rnd: seeded(5) })
     expect(lesson.consolidation).toBe(true)
     expect(lesson.newGpcIds).toEqual([])
+    expect(buildLesson({ ...p, lastSessionAccuracy: 1 }, { now, rnd: seeded(5) }).newGpcIds).toEqual(['p'])
     p = { ...p, sessionsCompleted: 4 }
     lesson = buildLesson(p, { now, rnd: seeded(5) })
     expect(lesson.newGpcIds).toEqual(['p'])
     const blend = lesson.steps.find((s) => s.kind === 'blend')
     expect(blend && blend.kind === 'blend' && blend.words.length).toBeGreaterThan(0)
+  })
+  it('goes on to the next island while at most two sounds are still shaky', () => {
+    const now = Date.now()
+    const p = { ...createProgress('Kid', 'robot', now), sessionsCompleted: 5 }
+    const old = { ...newItem(now - 5 * DAY_MS), box: 2, seen: 5, correct: 5, due: now + DAY_MS }
+    p.gpcs = { s: old, a: old, t: { ...old, box: 1 }, p: { ...old, box: 1 } }
+    expect(buildLesson(p, { now, rnd: seeded(5) }).newGpcIds).toEqual(['i'])
+    p.gpcs = { ...p.gpcs, a: { ...old, box: 1 } }
+    expect(buildLesson(p, { now, rnd: seeded(5) }).newGpcIds).toEqual([])
   })
   it('does not introduce new sounds after a bad session', () => {
     const now = Date.now()

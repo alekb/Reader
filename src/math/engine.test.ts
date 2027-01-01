@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { correction, initial, begin, respond, next, status, tracks, mergeMath, recommend, answers, type MathData } from './engine'
+import { correction, initial, begin, respond, next, starting, status, tracks, mergeMath, recommend, answers, type MathData } from './engine'
 import { worlds, skills, generate, transfer } from './curriculum'
 import { useProgress } from '../store/progressStore'
 import { mergeProgress } from '../firebase/sync'
@@ -82,6 +82,21 @@ describe('Math Kingdom', () => {
     m = solve(m, false, false, day * 8 + 10)
     expect(status(m, 'sum').label).toBe('Review')
     expect(recommend(m, day * 9)).toBe('sum')
+  })
+  it('rests a skill missed again and again, and goes back to an easier one', () => {
+    const list = tracks.find((t) => t.name === 'Arithmetic')!.list
+    const hard = list[3]
+    let m: MathData = { ...initial, goal: 8, placement: Object.fromEntries(tracks.map((t) => [t.name, { id: t.name === 'Arithmetic' ? hard : t.list[0], at: 1 }])) }
+    const miss = (at: number, n: number) => {
+      const e = (i: number) => ({ key: at + '-' + i, run: String(at), at: at + i, id: hard, seed: i, form: 'Symbols', mode: 'lesson' as const, right: false, help: false, trap: false, ms: 1000, xp: 1 })
+      m = { ...m, events: [...m.events, ...Array.from({ length: n }, (_, i) => e(i))] }
+    }
+    miss(day, 3)
+    expect(recommend(m, day * 1.5)).toBe(hard)
+    miss(day * 2, 3)
+    expect(starting(m, list, 'Arithmetic', day * 2.5)).toBe(list[2])
+    expect(recommend(m, day * 2.5)).not.toBe(hard)
+    expect(recommend(m, day * 6)).toBe(hard)
   })
   it('deduplicates concurrent histories and preserves reading records', () => {
     const get = useProgress.getState

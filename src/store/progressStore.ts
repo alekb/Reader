@@ -4,6 +4,7 @@ import {mergeProgress,mergeSessions} from '../firebase/sync'
 import {initial, type MathData} from '../math/engine'
 import {forgetApproval} from '../tutor/speech'
 import {empty,track,hintFor,type Tutor} from '../tutor/learning'
+import { placeSounds } from '../tutor/soundCheck'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { CharacterBase } from '../content/characters'
@@ -11,9 +12,10 @@ import { PAINT_BY_ID, PART_BY_ID, levelFor } from '../content/parts'
 import type { Slot } from '../content/parts'
 import { pickSticker } from '../content/stickers'
 import { addTo, worldOf, type StickerWorld } from '../content/stickerWorld'
-import type { ActivityResult, ChildRecord, Progress, SessionLog } from '../engine/types'
+import type { ActivityResult, ChildRecord, Progress, SessionLog, StepLog } from '../engine/types'
 import { applyResult, createProgress, introduce, markWritten, migrateProgress, xpFor } from '../engine/progress'
 import { advanceGroups, newlyUnlockedIds } from '../engine/curriculum'
+import { AWAY_MS } from '../engine/pace'
 import { nextSpin, wheelSkins } from '../engine/spins'
 import { bumpStreak, dayKey } from '../engine/scheduler'
 import { setSfxEnabled } from '../speech/sfx'
@@ -30,7 +32,9 @@ interface ActiveSession {
   newTricky: string[]
   wordsRead: number
   xpEarned: number
-  steps: Record<string, { attempts: number; correct: number }>
+  steps: Record<string, Omit<StepLog, 'kind'>>
+  /** When the last answer came, to time the steps. */
+  lastAt?: number
 }
 
 export interface SessionSummary {
@@ -90,7 +94,7 @@ interface ProgressState {
   arrangeStickers: (patch: Partial<Pick<StickerWorld, 'items' | 'night'>>) => void
   updateMath: (change:(m:MathData)=>MathData)=>void
   study: (skill:string,item:string,correct:boolean,hints?:number,ms?:number,error?:string)=>void
-  tutorUpdate: (patch:Partial<Tutor>,placed?:string[])=>void
+  tutorUpdate: (patch:Partial<Tutor>,placed?:string[],known?:string[])=>void
   /** A short reading lesson was watched or skipped. */
   lessonLearned: (topic: string) => void
   collectTreasure: (id: number) => boolean
@@ -194,7 +198,7 @@ export const useProgress = create<ProgressState>()(
         const next = track(applyResult(progress,r,now),r.nonsense?'transfer':r.kind,r.id,r.correct,r.hints,r.ms,hintFor(r.id,r.picked??''),now)
         let a = active
         if (a) {
-          const step = a.steps[stepKind] ?? { attempts: 0, correct: 0 }
+          const step: Omit<StepLog, 'kind'> = a.steps[stepKind] ?? { attempts: 0, correct: 0 }
           a = {
             ...a,
             attempts: a.attempts + 1,
@@ -202,7 +206,17 @@ export const useProgress = create<ProgressState>()(
             wrong: a.wrong + (r.correct ? 0 : 1),
             wordsRead: a.wordsRead + ((r.kind === 'word' || r.kind === 'oral' || r.kind === 'build') && r.correct ? 1 : 0),
             xpEarned: a.xpEarned + xpFor(r),
-            steps: { ...a.steps, [stepKind]: { attempts: step.attempts + 1, correct: step.correct + (r.correct ? 1 : 0) } },
+            steps: {
+              ...a.steps,
+              [stepKind]: {
+                attempts: step.attempts + 1,
+                correct: step.correct + (r.correct ? 1 : 0),
+                right: [...(step.right ?? []), ...(r.correct && r.ms > 0 ? [Math.round(r.ms)] : [])],
+                wrong: [...(step.wrong ?? []), ...(!r.correct && r.ms > 0 ? [Math.round(r.ms)] : [])],
+                seconds: (step.seconds ?? 0) + Math.round(Math.min(AWAY_MS, Math.max(0, now - (a.lastAt ?? a.startedAt))) / 1000),
+              },
+            },
+            lastAt: now,
           }
         }
         set({ progress: next, active: a, dirty: get().dirty + 1 })
@@ -342,11 +356,12 @@ export const useProgress = create<ProgressState>()(
         const p=get().progress
         if(p)set({progress:track(p,...args),dirty:get().dirty+1})
       },
-      tutorUpdate:(patch,placed=[])=>{
+      tutorUpdate:(patch,placed=[],known=[])=>{
         let p=get().progress
         if(!p)return
         const now=Date.now()
         for(const id of placed)if(!p.gpcs[id])p=introduce(p,'gpc',id,now)
+        p=placeSounds(p,known,now)
         set({progress:{...p,tutor:{...(p.tutor??empty),...patch,changed:now},updatedAt:now},dirty:get().dirty+1})
       },
       lessonLearned: (topic) => {

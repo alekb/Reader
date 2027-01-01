@@ -253,7 +253,7 @@ Takeaways for the design: (a) the 1:1, *daily*, 20-30 minute, cumulative, master
 **Per-item (GPC or tricky word) state machine (Leitner boxes):**
 - Box 0 (new): presented 3 times within the introducing session, spread across steps 1, 4 and 6.
 - Box 1: review next day. Box 2: +2 days. Box 3: +4 days. Box 4: +7 days. Box 5: +14 days. Box 6: +30 days (maintenance).
-- Promote on a correct, automatic (< 2 s) response; a slow-but-correct response stays in the same box; an error demotes one box and the item is re-presented 3-5 items later in the same session (DI retest).
+- Promote on a correct, automatic (< 2 s) response; a slow-but-correct response stays in the same box; (in the app, a slow-but-correct review also counts from box 1 to 2: see SIMULATION.md) an error demotes one box and the item is re-presented 3-5 items later in the same session (DI retest).
 - "Mastered" = correct on 3 consecutive scheduled reviews on 3 different days (the Toe by Toe criterion) *and* in box >= 3.
 
 **Set/phase gating:**

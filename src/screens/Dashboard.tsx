@@ -1,3 +1,4 @@
+import { PaceCard } from '../components/PaceCard'
 import {previousReading,discardBackup} from '../store/upgrade'
 import {Report} from '../tutor/Report'
 import { CoinBank } from '../components/CoinBank'
@@ -323,6 +324,7 @@ function ActivityTab({ sessions, goalMin }: { sessions: SessionLog[]; goalMin: n
           )}
         </div>
       </Card>
+      <PaceCard sessions={sessions} now={now} />
       <Card title="Recent sessions">
         {recent.length === 0 && <div className="text-ink/60">No sessions yet.</div>}
         <table className="w-full text-sm">

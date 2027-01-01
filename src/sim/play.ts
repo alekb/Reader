@@ -17,6 +17,7 @@ import { begin, next, recommend, respond, skillsDone, status, tracks, initial, t
 import { firstTime, learn, lessonFor } from '../math/lessons'
 import { useProgress } from '../store/progressStore'
 import { placement } from '../tutor/cards'
+import { ENOUGH, nextSound, soundCard, soundsKnown, type Answered } from '../tutor/soundCheck'
 import { Mind, normal, random, type Traits } from './mind'
 
 const DAY = 86400000
@@ -36,7 +37,7 @@ export function kind(seed: number) {
   return { reading: at(READING, 1), learns: at(LEARNS, 4), pace: at(PACE, 12), days: at(DAYS, 36), math: at(MATH, 1) }
 }
 
-export function play(seed: number, weeks: number) {
+export function play(seed: number, weeks: number, memory = 1) {
   const who = kind(seed)
   const rnd = random(seed + 1)
   let now = START
@@ -57,6 +58,7 @@ export function play(seed: number, weeks: number) {
       pace: PACE[who.pace] * Math.exp(0.1 * normal(rnd)),
       slips: 0.02 + 0.06 * rnd(),
       blending: BLENDING[who.reading],
+      memory,
     }
     const mind = new Mind(traits, rnd)
     const level = READING[who.reading]
@@ -78,7 +80,7 @@ export function play(seed: number, weeks: number) {
     // ---- reading ----
     function readingCheck() {
       let misses = 0
-      const passed: string[] = []
+      const first: Answered[] = []
       let recommendation = ''
       for (const [i, c] of placement.entries()) {
         now += 9000
@@ -87,15 +89,23 @@ export function play(seed: number, weeks: number) {
         const known = c.skill === 'oral' || c.skill === 'Rhyme' ? mind.blending : c.skill === 'sentence' || c.skill === 'Inference' ? 0.3 + 0.6 * mind.blending : spelled.reduce((n, id) => n * mind.knows(id, now), c.sound || good.length === 1 ? 1 : mind.blending)
         const { right } = mind.answers(known, 3)
         S().study(c.skill, c.sound ?? good, right)
-        if (right && c.sound) passed.push(c.sound)
+        if (c.sound) first.push({ id: c.sound, right })
         if (!right) misses++
-        if (misses >= 3 || i === placement.length - 1) {
-          recommendation = passed.length < 4 ? 'Sound Garden' : passed.length < 8 ? 'Letter Islands' : misses >= 3 ? 'Word Kingdom' : 'Story Forest'
-          break
-        }
+        if (misses >= 3 || i === placement.length - 1) break
       }
-      S().tutorUpdate({ placement: recommendation }, passed)
-      return recommendation
+      const passed = first.filter((a) => a.right).map((a) => a.id)
+      recommendation = passed.length < 4 ? 'Sound Garden' : passed.length < 8 ? 'Letter Islands' : misses >= 3 ? 'Word Kingdom' : 'Story Forest'
+      const more: Answered[] = []
+      if (passed.length >= ENOUGH)
+        for (let id = nextSound(P(), first, more); id; id = nextSound(P(), first, more)) {
+          const { right } = mind.answers(mind.knows(id, now), soundCard(id).choices.length)
+          now += 4000 + mind.takes(id, right)
+          S().study('gpc', id, right)
+          more.push({ id, right })
+        }
+      const known = passed.length >= ENOUGH ? soundsKnown([...first, ...more]) : undefined
+      S().tutorUpdate({ placement: recommendation }, passed, known)
+      return { recommendation, asked: more.length, lucky: (known ?? []).filter((id) => !before.has(id)).length, missedKnown: known ? [...before].filter((id) => !known.includes(id)).length : 0 }
     }
 
     function lesson() {
@@ -289,7 +299,7 @@ export function play(seed: number, weeks: number) {
     }
 
     // ---- the weeks go by ----
-    const recommendation = readingCheck()
+    const check = readingCheck()
     mission('full')
     for (const [i, t] of tracks.entries()) {
       const placed = P().math!.placement[t.name]
@@ -319,7 +329,7 @@ export function play(seed: number, weeks: number) {
     return {
       seed, start: who.reading, level: who.math, learns: who.learns, pace: who.pace, days: who.days,
       reading: {
-        ...read, recommendation, startSounds: before.size, sounds: read.weekly.at(-1)!, met: Object.keys(p.gpcs).length, secure: secure.length, shaky: shaky.length, held: held.length,
+        ...read, check, startSounds: before.size, sounds: read.weekly.at(-1)!, met: Object.keys(p.gpcs).length, secure: secure.length, shaky: shaky.length, held: held.length,
         group: p.currentGroup, top: groupOf(Object.keys(p.gpcs).at(-1) ?? 's')?.id ?? 0, blending: mind.blending,
       },
       math: {

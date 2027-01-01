@@ -6,7 +6,7 @@ The app retains the Reader Android ID, storage namespace and child records. Math
 
 1. Choose Quick check (12 questions across number sense, arithmetic and reasoning) or All 7 areas (35 questions, also including space, daily life, patterns and data, and proportions). For an experienced learner, start with the full check.
 2. Answer independently when possible. Audio replays are free. Hint and Show choices mark an attempt assisted. Back saves completed answers. Continue resumes the same question with the same numbers. Starting another mission requires confirmation when one is paused.
-3. Open a suggested skill from the discovery map or choose a world. The daily mission picks a due skill first and otherwise balances practice across available areas. The parent dashboard lets you set 4–12 questions per lesson.
+3. Open a suggested skill from the discovery map or choose a world. The daily mission picks a due skill first and otherwise balances practice across available areas. A skill missed in most of six or more tries rests for three days while an easier one is practiced. The parent dashboard lets you set 4–12 questions per lesson.
 4. Tap Hint during practice for a strategy and an optional worked example. A miss can prompt an easier task before another example. Use the workshop for exploration without scoring.
 5. Open the parent dashboard for independent accuracy, assistance, estimated task time, strengths and suggested practice. The math section prints with the reading report.
 

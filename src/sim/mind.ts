@@ -16,6 +16,8 @@ export interface Traits {
   slips: number
   /** How well the child pushes sounds together into a word, 0 to 1. */
   blending: number
+  /** How much a recall strengthens a memory. 1 is the usual guess; less checks that a finding does not hang on it. */
+  memory?: number
 }
 
 interface Trace {
@@ -65,7 +67,7 @@ export class Mind {
     const t = this.traces[id]
     if (!t) return this.taught(id, now)
     const faded = 1 - this.knows(id, now)
-    if (recalled) t.stability *= 1 + weight * this.traits.learns * t.stability ** -0.15 * (0.04 + 6 * (Math.exp(1.5 * faded) - 1))
+    if (recalled) t.stability *= 1 + weight * this.traits.learns * (this.traits.memory ?? 1) * t.stability ** -0.15 * (0.04 + 6 * (Math.exp(1.5 * faded) - 1))
     else t.stability = Math.max(0.3 * this.traits.learns, t.stability * (1 - 0.5 * weight))
     t.stability = Math.min(400, t.stability)
     t.last = now

@@ -67,6 +67,19 @@ await page.screenshot({ path: 'e2e/shots/coins.png' })
 await check.screenshot({ path: 'e2e/shots/starting-check.png' })
 await page.click('button:has-text("Undo")')
 await page.waitForSelector('text=20 to spend')
+// Answer times of a lesson, and a lesson from before they were kept.
+await page.evaluate((now) => {
+  const saved = JSON.parse(localStorage.getItem('reader-quest-progress'))
+  const log = (id, at, steps) => ({ id, startedAt: at, endedAt: at + 420000, durationSec: 420, group: 2, attempts: 9, correct: 8, wrong: 1, newGpcs: ['i'], newTricky: [], wordsRead: 3, xpEarned: 20, completed: true, steps })
+  saved.state.sessions = [log('old', now - 86400000, [{ kind: 'blend', attempts: 2, correct: 2 }]), log('new', now - 3600000, [{ kind: 'speedSounds', attempts: 6, correct: 5, right: [1500, 2100, 3000, 3600, 5200], wrong: [900], seconds: 60 }, { kind: 'blend', attempts: 3, correct: 3, right: [4100, 5000, 7900], wrong: [], seconds: 50 }])]
+  localStorage.setItem('reader-quest-progress', JSON.stringify(saved))
+}, now)
+await page.reload()
+await page.click('button:has-text("Activity")')
+const times = page.locator('[aria-label="Answer times"]')
+await times.waitFor()
+for (const t of ['3.0s', '0.9s', 'Reading words', '40% of right']) if (!(await times.innerText()).includes(t)) fail('answer times lack: ' + t)
+await times.screenshot({ path: 'e2e/shots/answer-times.png' })
 await page.reload()
 await page.goto(base + '/#/')
 

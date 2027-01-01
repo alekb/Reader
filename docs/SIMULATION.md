@@ -20,21 +20,29 @@ They use the app's own store, lesson planner, review scheduler, starting checks 
 
 The learning model is an assumption, not a measurement of real children. Trust it for faults in the app's rules (a child waiting for something they already know) and for the direction of a change. Do not read its numbers as forecasts. It does not model boredom, motivation, mishearing or help from a parent.
 
-## First run (January 2027)
+`--memory 0.4` repeats a run with children who forget much faster. A finding that only shows at one setting is not worth acting on.
 
-180 children, 26 weeks, one reading lesson and one math mission on each day played. The changes were tried in copies of the code; **none is in the app**.
+## First runs (January 2027)
 
-| Change tried | New sounds learned in 26 weeks (24.1 today) |
-|---|---|
-| A right answer that is slow also counts for the first step up (box 1 to 2) | 30.9 |
-| The next island's sounds may start before every sound here reaches box 2 | 28.5 |
-| The starting check goes on through later sounds, two questions each, until three are missed | 26.9 |
-| The review-only lesson is skipped when nothing is shaky | 26.1 |
-| The first, third and fourth together, plus the math change below | 36.7 |
+180 children, 26 weeks, one reading lesson and one math mission on each day played. The app is changed in these ways (version 2.2.0):
 
-1. **Careful children are held back for being slow.** An answer only moves a sound up within 2.5 seconds. Deliberate children learned 15.7 new sounds and quick ones 31.5, although they learn equally well. With the change: 29.9 and 32.2.
-2. **Children who can already read wait.** The starting check covers few sounds. Children who read *cat* met their first truly new sound in lesson 33, and those who read *rain* in lesson 73. With a longer check: 12 and 44.
-3. **More than half of lessons (55%) teach no new sound** while some are left. The fixed review-only lesson is 24% of all lessons, and waiting for the island to finish is most of another 16%.
-4. **Math can stay on one skill.** A missed skill is due again at once and comes before everything else, so the most-repeated skill took 19 missions on average, and 25 for slow learners. Stepping back to an earlier skill after repeated misses cut that to 11, and skills learned rose from 10.3 to 12.2. The app then also called about one skill per child proficient that the child did not know.
+| | Before | After |
+|---|---|---|
+| New sounds learned | 24.1 | 39.4 |
+| ... by children who answer quickly / deliberately | 31.5 / 15.7 | 39.9 / 39.0 |
+| First lesson with a truly new sound, for a child who reads *cat* / *rain* | 33 / 73 | 5 / 9 |
+| Lessons that teach no new sound | 55% | 32% |
+| Right answers in lessons | 92.3% | 91.6% |
+| Most missions on one math skill | 19 | 16 |
 
-Starting over with children who forget much faster (72 children) gave the same direction for 1 and 2. The gain in math shrank to 0.5 skills, so that change needs more work. The second and fourth rows of the table were not repeated this way.
+1. **Careful children were held back for being slow.** Only answers within 2.5 seconds moved a sound up. Now a slow right review also counts for the step to box 2. From there on, speed counts as before.
+2. **Children who read were taught sounds they knew.** The starting check now goes on through the later sounds (`src/tutor/soundCheck.ts`): about 29 more questions for a child who reads *cat*, 48 for one who reads *rain*, and almost none for a beginner. About one sound in five children is counted by a lucky guess. It is due for review within days.
+3. **The next island waited for every sound on this one.** It now waits only while more than two sounds are shaky. Alone this gave 2.6 more sounds on top of 1 and 2, and 2.5 with weak memory.
+4. **Every 4th lesson was review-only, even with nothing to review.** It is now skipped then. The gain alone is small: 1.6 sounds, 1.0 with weak memory.
+5. **Math hammered a skill the child kept missing.** It now rests for three days while an easier one is practiced. This means less repetition, most of all for slow learners (25 missions on one skill before, 18 after). Skills learned hardly changed (10.3 and 10.5), within what chance gives. An earlier version of this change let reviews lapse and called skills proficient that were not known; this one does not.
+
+Points 3 and 4 add new sounds faster. The safeguards are unchanged: no new sound when the day's review is below 85%, when the last lesson was below 70%, or when more than two sounds are shaky. If real lessons show accuracy falling below about 80%, undo 4 first.
+
+## Real answer times
+
+Lessons store how long each answer took (`right` and `wrong` in `SessionLog.steps`) and how long each step lasted (`seconds`). Parents → Activity shows them, math included. Use them to set `PACE`, `slips` and the time per step in `src/sim/play.ts`, which are guesses until then.

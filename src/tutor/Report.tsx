@@ -1,5 +1,7 @@
 import {MathReport} from '../math/MathReport'
 import { useState } from 'react'
+import { GPC_BY_ID } from '../content/gpcs'
+import { graphemeLabel } from '../content/graphemes'
 import { useNavigate } from 'react-router-dom'
 import { useProgress } from '../store/progressStore'
 import { empty, evidence, labels, type Check } from './learning'
@@ -23,7 +25,13 @@ function StartingCheck({ checks, placement }: { checks: Check[]; placement?: str
             <strong>Suggested start: {last.start}</strong>
             <br />
             {new Date(last.at).toLocaleDateString()} · {score(last)}
-            {missed.length >= 3 && ' · stopped after 3 misses'}
+            {!last.known && missed.length >= 3 && ' · stopped after 3 misses'}
+            {last.known && (
+              <>
+                <br />
+                {last.known.length} sounds known: {last.known.map((id) => graphemeLabel(id, GPC_BY_ID[id]?.grapheme ?? id)).join(', ')}. Lessons review these and do not teach them as new.
+              </>
+            )}
           </p>
           {missed.length ? (
             <ul className="my-2">

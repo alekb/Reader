@@ -35,9 +35,9 @@ export function nextGpcToIntroduce(p: Progress): string | null {
     if (group.id > p.currentGroup) break
     for (const id of group.gpcIds) if (!p.gpcs[id]) return id
   }
-  // Current group fully introduced: look at the next group if the current one is complete.
+  // Current group fully introduced: go on to the next. newItemPolicy waits while more than two sounds are fragile.
   const next = GROUPS.find((g) => g.id === p.currentGroup + 1)
-  if (next && isGroupComplete(p, p.currentGroup)) return next.gpcIds[0] ?? null
+  if (next) return next.gpcIds.find((id) => !p.gpcs[id]) ?? null
   return null
 }
 
@@ -60,7 +60,9 @@ export interface NewItemPolicy {
 
 /** Decide whether this session may introduce new material (RESEARCH.md §10.2). */
 export function newItemPolicy(p: Progress, now: number): NewItemPolicy {
-  const consolidation = p.sessionsCompleted > 0 && p.sessionsCompleted % 4 === 3
+  // Every 4th session only reviews, unless there is nothing shaky to review.
+  const shaky = fragileCount(p.gpcs, now) + fragileCount(p.tricky, now) > 0 || p.lastSessionAccuracy < 0.85
+  const consolidation = p.sessionsCompleted > 0 && p.sessionsCompleted % 4 === 3 && shaky
   if (consolidation) return { allowNewGpc: false, allowNewTricky: false, consolidation: true, reason: 'Every 4th session is a consolidation session.' }
   if (p.lastSessionAccuracy < 0.7) return { allowNewGpc: false, allowNewTricky: false, consolidation: false, reason: 'Last session accuracy was below 70%.' }
   if (fragileCount(p.gpcs, now) > 2) return { allowNewGpc: false, allowNewTricky: true, consolidation: false, reason: 'More than two sounds are still fragile.' }

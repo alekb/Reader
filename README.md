@@ -26,8 +26,8 @@ Every session takes 10–15 minutes and always has the same shape (predictabilit
 Rules the engine follows (from `docs/RESEARCH.md` §10):
 
 - **Teaching order** is the Letters and Sounds sequence (`s a t p` → `i n m d` → `g o c k` → `ck e u r` → `h b f ff l ll ss` → `j v w x` → `y z zz qu` → `ch sh th ng` → vowel digraphs → adjacent consonants → magic e → alternative spellings → word endings). 17 "islands", 71 grapheme–phoneme correspondences, 46 heart words, ~550 decodable words, ~115 decodable sentences. A heart word waits until the sounds of its regular letters are taught. All content is in `src/content/`.
-- **Spaced repetition**: every sound and heart word sits in a Leitner box; correct and fast → next box (review in 1, 2, 4, 7, 14, 30 days); wrong → back a box, due now, and re-asked 3 items later in the same session.
-- **New material only when ready**: at most one new sound per session (two in the first two sessions), none if the review sweep is below 85% or the last session was below 70%, every 4th session is review-only.
+- **Spaced repetition**: every sound and heart word sits in a Leitner box; correct and fast → next box (review in 1, 2, 4, 7, 14, 30 days); a slow right answer in a review also counts for the step to box 2, so a child who thinks first is not held back; wrong → back a box, due now, and re-asked 3 items later in the same session.
+- **New material only when ready**: at most one new sound per session (two in the first two sessions), none if the review sweep is below 85% or the last session was below 70%, every 4th session is review-only if anything is shaky. The next island's sounds can start while at most two are shaky.
 - **Error script**: wrong answer → the app models the right answer, says it with the child, then asks again ("your turn").
 - **Mastery**: an item is "mastered" after 3 correct scheduled reviews on 3 different days.
 - **Rewards never depend on accuracy**: stars come from effort. Rewards are layered so something new happens almost every session:

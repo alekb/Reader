@@ -7,6 +7,7 @@ import { enqueue, pause, stopSpeaking } from '../speech/tts'
 import { shuffle } from '../engine/lessonBuilder'
 import { CHECKS, hintFor, type Check } from './learning'
 import { advanced, ears, pictureOf, placement, sitting } from './cards'
+import { ENOUGH, nextSound, soundCard, soundsKnown, type Answered } from './soundCheck'
 import { firstTime, lessonForSkill } from './lessons'
 import { ReadingLesson, SoundText } from './ReadingLesson'
 import { tell } from './tell'
@@ -30,6 +31,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const [misses, miss] = useState(0)
   const [passed, pass] = useState<string[]>([])
   const [result, show] = useState('')
+  const [known, count] = useState(0)
   const [answers, answer] = useState<Check['answers']>([])
   const [selected, pick] = useState('')
   const [help, hint] = useState(0)
@@ -37,7 +39,11 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   const [aloud, light] = useState('')
   const [held, hold] = useState('')
   const at = useRef(0)
-  const c = cards[i]
+  // The second part of the check, after the cards: one sound after another.
+  const [first, begin] = useState<Answered[]>([])
+  const [sounds, hear] = useState<Answered[]>([])
+  const [extra, next] = useState<(typeof cards)[number] | null>(null)
+  const c = extra ?? cards[i]
   const topic = test || !c ? undefined : lessonForSkill(c.skill)
   const [watching, watch] = useState(false)
   const teaching = !!topic && (watching || (!selected && firstTime(p, topic)))
@@ -46,7 +52,8 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
     light('')
     if (!c) return
     if (c.sound) {
-      void say(c.prompt)
+      // The same question many times over: the sound is enough.
+      if (!sounds.length) void say(c.prompt)
       void speakSound(c.sound)
     } else if (c.skill === 'oral') {
       void say(c.prompt, { pauseAfter: 300 })
@@ -59,7 +66,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       void speakWord(option)
     }
     void enqueue(async () => light(''))
-  }, [c])
+  }, [c, sounds.length])
   useEffect(() => {
     at.current = Date.now()
     if (!result && !teaching) ask()
@@ -69,7 +76,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
     return (
       <>
         <h2>{result}</h2>
-        <p>Only sounds identified independently are queued for review. Your island progress stays intact.</p>
+        <p>{known ? 'You know ' + known + ' sounds! Your lessons start with what comes next.' : 'Only sounds identified independently are queued for review. Your island progress stays intact.'}</p>
         <button className="btn btn-primary" onClick={leave}>
           Continue
         </button>
@@ -86,6 +93,18 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
   // Words learned by heart are not sounded out.
   const clue = (choice: string) => (c.skill === 'Irregular spelling' || (!identify && !c.sound && !test) ? '' : hintFor(good, choice))
   const item = c.sound ?? (identify ? good : c.prompt)
+  function finishCheck(all: Check['answers'], ok: string[], errors: number, now: number, more?: Answered[]) {
+    const recommendation = ok.length < 4 ? 'Sound Garden' : ok.length < 8 ? 'Letter Islands' : errors >= 3 ? 'Word Kingdom' : 'Story Forest'
+    const found = more && soundsKnown(more)
+    update({ placement: recommendation, checks: [...(p.tutor?.checks ?? []), { at: now, start: recommendation, answers: all, ...(found ? { known: found } : {}) }].slice(-CHECKS) }, ok, found)
+    count(found?.length ?? 0)
+    show('Start with ' + recommendation)
+  }
+  function askSound(id: string) {
+    const card = soundCard(id)
+    next({ ...card, options: shuffle(card.choices) })
+    hint(0)
+  }
   function choose(choice: string, now: number, from: Element) {
     const right = choice === good
     light('')
@@ -96,14 +115,26 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       const spelled = (id: string) => GPC_BY_ID[id]?.grapheme ?? id
       const all = [...answers, { ask: c.sound ? 'Sound in ' + GPC_BY_ID[c.sound].keyword : c.prompt, want: spelled(good), gave: spelled(choice), right, again: help }]
       answer(all)
+      if (extra) {
+        // Hearing the sound again gives nothing away, so it still counts.
+        const more = [...sounds, { id: c.sound!, right }]
+        hear(more)
+        const id = nextSound(p, first, more)
+        if (id) askSound(id)
+        else finishCheck(all, passed, misses, now, [...first, ...more])
+        return
+      }
+      // A sound that was replayed is asked again in the second part.
+      const asked = c.sound && (!right || !help) ? [...first, { id: c.sound, right }] : first
+      begin(asked)
       const errors = right ? misses : misses + 1
       const ok = right && !help && c.sound ? [...passed, c.sound] : passed
       pass(ok)
       miss(errors)
       if (errors >= 3 || i === cards.length - 1) {
-        const recommendation = ok.length < 4 ? 'Sound Garden' : ok.length < 8 ? 'Letter Islands' : errors >= 3 ? 'Word Kingdom' : 'Story Forest'
-        update({ placement: recommendation, checks: [...(p.tutor?.checks ?? []), { at: now, start: recommendation, answers: all }].slice(-CHECKS) }, ok)
-        show('Start with ' + recommendation)
+        const id = ok.length >= ENOUGH ? nextSound(p, asked, []) : null
+        if (id) askSound(id)
+        else finishCheck(all, ok, errors, now, ok.length >= ENOUGH ? asked : undefined)
       } else {
         set(i + 1)
         hint(0)
@@ -124,9 +155,9 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       <Stage
         scene={test ? 'rescue' : mode === 'sounds' ? 'safari' : 'cave'}
         title={test ? 'Island search' : mode === 'sounds' ? 'Sound Garden' : 'Knowledge Galaxy'}
-        count={i + ' / ' + cards.length}
+        count={extra ? '🔊 ' + sounds.length : i + ' / ' + cards.length}
         total={cards.length}
-        reached={selected === good ? i + 1 : i}
+        reached={extra ? sounds.length % (cards.length + 1) : selected === good ? i + 1 : i}
         turn={cards.length}
         prop={(_, lit) => (lit ? '🌸' : '🌱')}
         text={teaching ? 'Watch this!' : test ? 'Show me what you know!' : selected === good ? 'You found it!' : selected ? 'Try with me!' : 'Listen with me!'}
@@ -138,7 +169,7 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
       ) : (
         <>
       <h2>
-        {test ? 'Find your starting island' : mode === 'sounds' ? 'Listen closely' : 'Knowledge Galaxy'} · {i + 1}/{cards.length}
+        {test ? 'Find your starting island' : mode === 'sounds' ? 'Listen closely' : 'Knowledge Galaxy'} · {extra ? 'Sound ' + (sounds.length + 1) : i + 1 + '/' + cards.length}
       </h2>
       {(c.audio || !identify) && <p className="text-xl">{c.prompt}</p>}
       <div className="flex gap-2">
@@ -217,8 +248,8 @@ export function Practice({ mode, leave }: { mode: PracticeMode; leave: () => voi
         </button>
       )}
       {test && (
-        <button className="tile" onClick={leave}>
-          Skip assessment
+        <button className="tile" onClick={() => (extra ? finishCheck(answers, passed, misses, Date.now(), [...first, ...sounds]) : leave())}>
+          {extra ? 'Stop here' : 'Skip assessment'}
         </button>
       )}
         </>

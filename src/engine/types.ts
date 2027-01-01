@@ -80,6 +80,17 @@ export interface Progress {
   updatedAt: number
 }
 
+export interface StepLog {
+  kind: string
+  attempts: number
+  correct: number
+  /** Milliseconds to each right and each wrong first answer. Absent in older sessions; untimed answers are left out. */
+  right?: number[]
+  wrong?: number[]
+  /** Seconds spent on the step, explanations included. */
+  seconds?: number
+}
+
 export interface SessionLog {
   id: string
   startedAt: number
@@ -96,7 +107,7 @@ export interface SessionLog {
   /** Whether the child reached the closing screen. */
   completed: boolean
   /** Per-step accuracy, for the parent dashboard. */
-  steps: { kind: string; attempts: number; correct: number }[]
+  steps: StepLog[]
 }
 
 export type ResultKind = 'gpc' | 'tricky' | 'word' | 'sentence' | 'build' | 'oral' | 'trace' | 'letterName'

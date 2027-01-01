@@ -33,15 +33,17 @@ function dueAfterDays(now: number, days: number): number {
 }
 
 /**
- * Apply one answer to an item. Fast correct → promote; slow correct → stay;
- * wrong → demote one box and make due immediately.
+ * Apply one answer to an item. Fast correct → promote; slow correct → stay,
+ * except that a slow correct answer in a review also counts for the step to box 2, where a sound
+ * is secure: a child who thinks first is not held back. Speed counts from there on.
+ * Wrong → demote one box and make due immediately.
  */
 export function applyAnswer(item: ItemState, correct: boolean, ms: number, now: number, scheduled: boolean): ItemState {
   const next: ItemState = { ...item, seen: item.seen + 1, lastSeen: now }
   const today = dayKey(now)
   if (correct) {
     next.correct++
-    if (ms <= AUTOMATIC_MS || item.box === 0) next.box = Math.min(MAX_BOX, item.box + 1)
+    if (ms <= AUTOMATIC_MS || item.box === 0 || (item.box === 1 && scheduled)) next.box = Math.min(MAX_BOX, item.box + 1)
     if (scheduled && item.lastStreakDay !== today) {
       next.correctStreak = item.correctStreak + 1
       next.lastStreakDay = today

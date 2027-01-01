@@ -12,7 +12,7 @@ Reader Quest ("the app") is made by [OWNER NAME] ("we"). It teaches children to 
 |---|---|---|
 | Child's first name or nickname (typed by the parent or child) | On the device; in our cloud backup if the parent signs in | To greet the child in the app |
 | Learning progress: sounds and words practised, answers, stars, unlocked rewards | On the device; in the cloud backup if signed in | To choose the next lesson and show progress to the parent |
-| Session history: date, time, length and accuracy of each session | On the device; in the cloud backup if signed in | Parent dashboard statistics |
+| Session history: date, time, length, accuracy and answer times of each session | On the device; in the cloud backup if signed in | Parent dashboard statistics |
 | Parent's email address and password (password is never visible to us) | Google Firebase Authentication, only if the parent creates an account | To sign in and restore progress on another device |
 | Voice recordings of letter sounds, **only if the parent chooses to record them** | On the device; in the cloud backup if signed in | To play the sounds in the parent's own voice |
 

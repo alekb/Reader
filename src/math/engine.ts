@@ -237,18 +237,29 @@ export function probe(list: string[], events: Answer[]) {
   if (grade >= 0) i = Math.max(low, Math.min(i, list.filter((id) => gradeOf(id) <= grade + 2).length - 1))
   return list[low === 0 && misses >= 3 ? 0 : Math.min(high, i)]
 }
-export function starting(m: MathData, list: string[], name: string) {
+/** Days a skill rests after many misses, while the child works on an easier one. */
+const REST = 3
+/** Missed again and again: more of the same does not help right now. */
+function resting(m: MathData, id: string, now: number) {
+  const s = status(m, id)
+  return s.miss && s.total + s.help >= 6 && s.hits / (s.total + s.help) < 0.6 && now - s.due < REST * day
+}
+export function starting(m: MathData, list: string[], name: string, now: number) {
   const base = m.placement[name]
   const i = base ? Math.max(0, list.indexOf(base.id)) : 0
   const remaining = list.slice(i)
   const trouble = list.find(
-    (id) => status(m, id).miss && evidence(m,id).some((e) => !testing(e.mode) && e.at >= (base?.at ?? 0)),
+    (id) => status(m, id).miss && !resting(m, id, now) && evidence(m,id).some((e) => !testing(e.mode) && e.at >= (base?.at ?? 0)),
   )
-  return trouble ?? remaining.find((id) => !status(m, id).proficient) ?? remaining.at(-1)!
+  const goal = trouble ?? remaining.find((id) => !status(m, id).proficient) ?? remaining.at(-1)!
+  if (!resting(m, goal, now)) return goal
+  // Go back to the nearest easier skill that is not learned yet. With none left, keep trying.
+  const easier = list.slice(0, list.indexOf(goal)).reverse()
+  return easier.find((id) => !status(m, id).proficient && !resting(m, id, now)) ?? goal
 }
 export function recommend(m: MathData, now: number) {
   const due = skills
-    .filter((id) => status(m, id).due <= now && evidence(m,id).some((e) => !testing(e.mode)))
+    .filter((id) => status(m, id).due <= now && !resting(m, id, now) && evidence(m,id).some((e) => !testing(e.mode)))
     .sort((a, b) => status(m, a).due - status(m, b).due)
   if (due.length) return due[0]
   const available = tracks.filter(
@@ -259,7 +270,7 @@ export function recommend(m: MathData, now: number) {
       m.events.filter((e) => a.list.includes(e.id) && !testing(e.mode)).length -
       m.events.filter((e) => b.list.includes(e.id) && !testing(e.mode)).length,
   )[0]
-  return starting(m, target.list, target.name)
+  return starting(m, target.list, target.name, now)
 }
 export function next(m: MathData) {
   const run = m.run!
