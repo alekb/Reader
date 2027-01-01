@@ -27,6 +27,38 @@ await page.click('button[title="Cat"]')
 if ((await count()) !== 2) errors.push('the cat did not leave Buddy World')
 await page.click('button[title="Cat"]')
 if ((await count()) !== 3) errors.push('the cat did not come back')
+// Both characters can be dragged, a tap still makes them giggle, and a big sticker beside a character is within reach.
+await page.evaluate(() => {
+  const saved = JSON.parse(localStorage.getItem('reader-quest-progress'))
+  saved.state.progress.stickers.push('lion', 'zebra')
+  saved.state.progress.stickerWorld = { items: [{ id: 'lion', x: 64, y: 66 }, { id: 'zebra', x: 16, y: 92 }], night: false, changedAt: 1 }
+  localStorage.setItem('reader-quest-progress', JSON.stringify(saved))
+})
+await page.setViewportSize({ width: 800, height: 1280 })
+await page.reload()
+await page.waitForSelector('.world-sticker')
+await page.waitForTimeout(500)
+await page.screenshot({ path: 'e2e/shots/world-before.png' })
+const middle = async (sel) => {
+  const b = await page.locator(sel).boundingBox()
+  return [b.x + b.width / 2, b.y + b.height / 2]
+}
+for (const [sel, dx, dy] of [['.world-sticker[data-id=lion]', -20, -130], ['.world-friend', -90, -120], ['.world-buddy', 60, 40], ['.world-sticker[data-id=zebra]', 60, -60]]) {
+  const [x, y] = await middle(sel)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 })
+  await page.mouse.move(x + dx, y + dy, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(800)
+  const [ax, ay] = await middle(sel)
+  if (Math.hypot(ax - x - dx, ay - y - dy) > 8) errors.push(sel + ' moved ' + [ax - x, ay - y].map(Math.round) + ', not ' + [dx, dy])
+}
+await page.screenshot({ path: 'e2e/shots/world-dragged.png' })
+const still = await middle('.world-buddy')
+await page.mouse.click(...still)
+await page.waitForTimeout(200)
+if (Math.hypot(...(await middle('.world-buddy')).map((v, i) => v - still[i])) > 3) errors.push('a tap moved the buddy')
 console.log('errors:', errors.length ? errors : 'none')
 await browser.close()
 if (errors.length) process.exit(1)

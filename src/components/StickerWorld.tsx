@@ -24,6 +24,14 @@ const REACTIONS: Record<Play, [Act, Act]> = {
   swim: ['giggle', 'point'],
 }
 const RIDE = 1700
+/** The buddy and its friend, who can be dragged about too. */
+type Who = 'buddy' | 'friend'
+/** A character's middle and how high it stands, in percent of the scene. */
+interface Stand {
+  x: number
+  up: number
+}
+const between = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** The buddy keeps left of its friend. */
 const reach = (x: number) => Math.min(63, Math.max(18, x))
 
@@ -34,13 +42,16 @@ export function StickerWorld() {
   const world = worldOf(p)
   const friend = friendOf(p.character, p.currentGroup)
   const scene = useRef<HTMLDivElement>(null)
-  const grab = useRef<{ id: string; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null)
-  /** This touch belongs to a sticker, so the click that follows is not for a character. */
+  const grab = useRef<{ id: string; who?: Who; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null)
+  /** This touch was handled here, so the click that follows is not for a character. */
   const grabbed = useRef(false)
   const timers = useRef<number[]>([])
   const [held, setHeld] = useState<Placed | null>(null)
   const [playing, setPlaying] = useState({ id: '', n: 0 })
   const [spot, setSpot] = useState({ at: BUDDY_HOME, facing: 0, riding: false })
+  const [lift, setLift] = useState<number>()
+  const [friendAt, setFriendAt] = useState<Stand>()
+  const [carried, carry] = useState<Who>()
   const [mirrored, mirror] = useState(false)
   const [act, setAct] = useState<{ name: Act }>()
   const [friendAct, setFriendAct] = useState<{ name: Act }>()
@@ -101,21 +112,30 @@ export function StickerWorld() {
   /**
    * What a finger means to touch: the smallest thing under it, so a castle never
    * swallows the bee flying past. Behind a character only small things count,
-   * or the buddy in front of the castle could not be tapped.
+   * or the buddy in front of the castle could not be tapped. A character is drawn
+   * in a wide square: its empty corners leave whatever shows there within reach.
    */
   function under(e: PointerEvent): Element | undefined {
     const stack = document.elementsFromPoint(e.clientX, e.clientY)
     const size = (el: Element) => STICKER_BY_ID[el.getAttribute('data-id')!].size
-    const character = stack.findIndex((el) => el.closest('.world-buddy, .world-friend'))
+    const character = stack.findIndex((el) => {
+      if (!el.matches('.world-buddy, .world-friend')) return false
+      const r = el.getBoundingClientRect()
+      return Math.hypot((e.clientX - r.left - r.width / 2) / (r.width * 0.34), (e.clientY - r.top - r.height / 2) / (r.height * 0.5)) < 1
+    })
     const found = stack.filter((el) => el.matches('.world-sticker'))
-    return found.filter((el) => character < 0 || stack.indexOf(el) < character || size(el) < 16).sort((a, b) => size(a) - size(b))[0]
+    return found.filter((el) => character < 0 || stack.indexOf(el) < character || size(el) < 16).sort((a, b) => size(a) - size(b))[0] ?? stack[character]
   }
 
   function poke() {
-    if (grabbed.current) return
     sfx.pop()
     setAct({ name: 'giggle' })
     setFriendAct({ name: 'giggle' })
+  }
+
+  /** Fingers and mice are handled by the scene; this is the keyboard or a screen reader. */
+  function tapped() {
+    if (!grabbed.current) poke()
   }
 
   /** Where the pointer is, in percent of the scene. */
@@ -127,26 +147,55 @@ export function StickerWorld() {
     grabbed.current = false
     if (grab.current || !e.isPrimary || e.button) return
     const el = under(e)
+    const { x, y } = at(e)
+    const who: Who | undefined = el?.matches('.world-buddy') ? 'buddy' : el?.matches('.world-friend') ? 'friend' : undefined
+    if (el && who) {
+      const box = el.getBoundingClientRect()
+      const r = scene.current!.getBoundingClientRect()
+      const middle = ((box.left + box.width / 2 - r.left) / r.width) * 100
+      const up = ((r.bottom - box.bottom) / r.height) * 100
+      grabbed.current = true
+      scene.current!.setPointerCapture(e.pointerId)
+      grab.current = { id: '', who, x: e.clientX, y: e.clientY, dx: middle - x, dy: up + y, moved: false }
+      return
+    }
     const item = world.items.find((i) => i.id === el?.getAttribute('data-id'))
     if (!item) return
     grabbed.current = true
     scene.current!.setPointerCapture(e.pointerId)
-    const { x, y } = at(e)
     grab.current = { id: item.id, x: e.clientX, y: e.clientY, dx: item.x - x, dy: item.y - y, moved: false }
   }
   function drag(e: PointerEvent) {
     const g = grab.current
     if (!g) return
     if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 8) return
-    g.moved = true
     const { x, y } = at(e)
+    if (g.who) {
+      if (!g.moved && g.who === 'buddy') {
+        // Picked up in the middle of a walk or a ride: that is over.
+        timers.current.forEach(clearTimeout)
+        setPlaying((old) => ({ id: '', n: old.n }))
+      }
+      g.moved = true
+      carry(g.who)
+      stand(g.who, x + g.dx, g.dy - y)
+      return
+    }
+    g.moved = true
     setHeld(moveTo([], g.id, x + g.dx, y + g.dy)[0])
+  }
+  function stand(who: Who, x: number, up: number) {
+    const to = { x: between(x, 14, 86), up: between(up, 0, who === 'buddy' ? 58 : 70) }
+    if (who === 'friend') return setFriendAt(to)
+    setSpot((old) => ({ at: to.x, facing: old.facing, riding: false }))
+    setLift(to.up)
   }
   function drop(e: PointerEvent) {
     const g = grab.current
     if (!g) return
     grab.current = null
     setHeld(null)
+    carry(undefined)
     const item = world.items.find((i) => i.id === g.id)
     // The browser took the touch over (to scroll, say): put it back where it was.
     if (e.type !== 'pointerup') {
@@ -155,7 +204,10 @@ export function StickerWorld() {
     }
     // The click that belongs to this touch comes right after it.
     setTimeout(() => (grabbed.current = false), 60)
-    if (g.moved && held) {
+    if (g.who) {
+      if (g.moved) sfx.pop()
+      else poke()
+    } else if (g.moved && held) {
       arrange({ items: moveTo(world.items, held.id, held.x, held.y) })
       sfx.pop()
     } else if (item) play(item, scene.current!.querySelector(`[data-id="${g.id}"]`)!)
@@ -176,10 +228,10 @@ export function StickerWorld() {
       <div className="world-fx" key={'fx' + playing.n} aria-hidden="true" />
       <div className="world-pond" aria-hidden="true" />
       {(now?.play === 'party' || now?.name === 'Circus') && <Confetti key={playing.n} />}
-      <button type="button" className="world-friend" onClick={poke} aria-label={`Say hi to ${friend.name}`}>
+      <button type="button" className={`world-friend ${carried === 'friend' ? 'held' : ''}`} style={friendAt && { left: friendAt.x + '%', right: 'auto', bottom: friendAt.up + '%', translate: '-50% 0', zIndex: carried === 'friend' ? undefined : Math.round(110 - friendAt.up) }} onClick={tapped} aria-label={`Say hi to ${friend.name}`}>
         <Character base={friend.base} size={150} act={friendAct} facing={-0.35} />
       </button>
-      <button type="button" className={`world-buddy ${spot.riding ? 'riding' : ''}`} style={{ left: spot.at + '%' }} onClick={poke} aria-label="Play with your buddy">
+      <button type="button" className={`world-buddy ${spot.riding ? 'riding' : ''} ${carried === 'buddy' ? 'held' : ''}`} style={{ left: spot.at + '%', ...(lift !== undefined && !spot.riding && { bottom: lift + '%', zIndex: carried === 'buddy' ? undefined : Math.round(110 - lift) }) }} onClick={tapped} aria-label="Play with your buddy">
         <Character base={p.character} look={p.look} level={levelFor(p.xp)} size={170} voice act={act} facing={spot.facing} />
       </button>
       {items.map((item) => {

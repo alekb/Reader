@@ -350,6 +350,7 @@ body { background: radial-gradient(ellipse at 50% 0%, #fffef6, transparent 65%),
 .world-buddy { z-index: 93; height: 41%; translate: -50% 0; transition: left .72s ease-in-out, bottom .3s; }
 .world-buddy.riding { z-index: 115; bottom: 24%; transition: left 1.7s ease-in-out, bottom .3s; }
 .world-friend { z-index: 79; height: 29%; right: 1%; bottom: 31%; }
+.world-buddy.held, .world-friend.held { z-index: 130; transition: none; cursor: grabbing; }
 .world-buddy .buddy, .world-friend .buddy { width: 100% !important; display: block; }
 .world-buddy .buddy::before, .world-friend .buddy::before { background: #22195844; box-shadow: none; filter: blur(3px); inset: 85% 20% 5%; }
 .world-sticker {
