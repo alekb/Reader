@@ -135,7 +135,7 @@ describe('reading questions', () => {
   })
   it('has a recording of everything it says', () => {
     const missing = new Set<string>()
-    for (const line of [...all.flatMap(([, l]) => l.lines), ...[...ears, ...advanced, ...placement].flatMap((c) => (c.skill === 'oral' ? [c.why] : [c.prompt, c.why]))])
+    for (const line of [...all.flatMap(([, l]) => l.lines), ...[...ears, ...advanced, ...placement].flatMap((c) => [c.prompt, c.why])])
       for (const { text, sound } of pieces(line)) {
         if (text && !(text in male.phrases)) missing.add(text)
         if (sound && !(sound in male.sounds)) missing.add(sound)
